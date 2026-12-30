@@ -1,0 +1,47 @@
+// Suoni creati sul momento. Quelli dei mostri arrivano dalla loro direzione: con le cuffie si sente chi e' alle spalle.
+let A = null, M = null, MU = null, R = null, muto = false;
+export function accendi() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* solo iPhone recenti */ }
+  if (A) { A.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; A = new C(); A.resume();
+  M = A.createGain(); M.gain.value = .9; const co = A.createDynamicsCompressor(); M.connect(co).connect(A.destination); MU = A.createGain(); MU.gain.value = .5; MU.connect(M);
+  R = A.createBuffer(1, A.sampleRate * 2, A.sampleRate); const d = R.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+for (const n of ['pointerup', 'touchend', 'pageshow']) addEventListener(n, () => { if (A && A.state !== 'running' && !document.hidden) A.resume().catch(() => {}); }, true);
+export const zitto = si => { muto = si; if (M) M.gain.setTargetAtTime(si ? 0 : .9, A.currentTime, .03); };
+export const eMuto = () => muto;
+// p = posizione rispetto alla testa di chi gioca (destra, alto, dietro)
+const uscita = (p, dopo = 3) => { if (!p) return M; const n = A.createPanner(); n.panningModel = 'HRTF'; n.distanceModel = 'inverse'; n.refDistance = 1.6; n.rolloffFactor = .7; if (n.positionX) { n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; } else n.setPosition(p.x, p.y, p.z); n.connect(M); setTimeout(() => n.disconnect(), dopo * 1000 + 500); return n; };
+function nota(f, d, { tipo = 'triangle', v = .25, f2 = 0, w = 0, a = .004, u = M, trema = 0, q = 0 } = {}) {
+  const t = A.currentTime + w, o = A.createOscillator(), g = A.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  if (trema) { const l = A.createOscillator(), h = A.createGain(); l.frequency.value = trema; h.gain.value = f * .25; l.connect(h).connect(o.frequency); l.start(t); l.stop(t + d); }
+  if (q) { const z = A.createBiquadFilter(); z.type = 'lowpass'; z.frequency.value = q; z.Q.value = 4; o.connect(z).connect(g); } else o.connect(g); g.connect(u); o.start(t); o.stop(t + d + .05);
+}
+function soffio(d, { v = .3, f = 900, f2 = 0, Q = 1, w = 0, u = M, tipo = 'bandpass', a = .003 } = {}) {
+  const t = A.currentTime + w, s = A.createBufferSource(), z = A.createBiquadFilter(), g = A.createGain(); s.buffer = R; s.loop = true; z.type = tipo; z.Q.value = Q; z.frequency.setValueAtTime(f, t); if (f2) z.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(z).connect(g).connect(u); s.start(t, Math.random()); s.stop(t + d + .05);
+}
+const V = {
+  pistola: () => { soffio(.16, { v: .8, f: 2600, f2: 300, tipo: 'lowpass' }); nota(190, .13, { v: .7, f2: 48, tipo: 'square', q: 900 }); soffio(.5, { v: .08, f: 700, w: .05 }); },
+  mitra: () => { soffio(.09, { v: .6, f: 3200, f2: 500, tipo: 'lowpass' }); nota(240, .08, { v: .45, f2: 70, tipo: 'square', q: 1100 }); },
+  fucile: () => { soffio(.32, { v: 1, f: 1900, f2: 140, tipo: 'lowpass' }); nota(130, .25, { v: .9, f2: 32, tipo: 'square', q: 600 }); soffio(.8, { v: .14, f: 420, w: .08 }); nota(900, .03, { v: .12, w: .38, tipo: 'square' }); nota(620, .04, { v: .12, w: .5, tipo: 'square' }); },
+  vuoto: () => nota(1500, .03, { v: .12, tipo: 'square' }), ricarica: () => { [[700, 0], [520, .16], [980, .5]].forEach(([f, w]) => { nota(f, .04, { v: .16, tipo: 'square', w }); soffio(.05, { v: .2, f: 2500, w }); }); },
+  colpito: (p, k = 0) => { nota(420 + 160 * k, .07, { v: .28, f2: 900 + 200 * k, tipo: 'sine' }); soffio(.1, { v: .35, f: 500, u: uscita(p, .2) }); },
+  muore: p => { const u = uscita(p, 1); nota(330, .4, { v: .5, f2: 60, tipo: 'sawtooth', q: 1400, u, trema: 22 }); soffio(.35, { v: .7, f: 900, f2: 160, u, tipo: 'lowpass' }); nota(784, .12, { v: .13, tipo: 'sine', w: .05 }); nota(1175, .2, { v: .13, tipo: 'sine', w: .12 }); },
+  varco: p => { const u = uscita(p, 1.6); soffio(1.4, { v: .9, f: 180, f2: 900, Q: 3, u, a: .5 }); nota(55, 1.4, { v: .8, f2: 110, tipo: 'sawtooth', q: 400, u, trema: 9, a: .3 }); },
+  verso: (p, k) => { const u = uscita(p, 1.2), r = .9 + Math.random() * .25; if (k === 'spettro') { nota(420 * r, 1.1, { v: .5, f2: 640 * r, tipo: 'sine', trema: 6, u, a: .25 }); return; } if (k === 'stridulo') { for (let i = 0; i < 3; i++) nota(1700 * r, .09, { v: .3, f2: 2600 * r, tipo: 'sawtooth', q: 4000, u, w: i * .11 }); return; }
+    const b = k === 'gigante' ? 48 : 92; nota(b * r, .75, { v: 1, f2: b * r * .62, tipo: 'sawtooth', q: 900, trema: 27, u, a: .08 }); soffio(.7, { v: .4, f: 380, u, a: .08, Q: 2 }); },
+  carica: p => { const u = uscita(p, .7); nota(140, .6, { v: .8, f2: 420, tipo: 'sawtooth', q: 1500, trema: 32, u, a: .2 }); },
+  morso: () => { soffio(.2, { v: 1, f: 700, f2: 120, tipo: 'lowpass' }); nota(95, .35, { v: .9, f2: 36, tipo: 'square', q: 500 }); },
+  sputo: p => { const u = uscita(p, .5); soffio(.3, { v: .6, f: 600, f2: 1800, u }); nota(300, .25, { v: .4, f2: 110, tipo: 'sine', u }); },
+  pugno: () => { soffio(.22, { v: .6, f: 400, f2: 1600, a: .06 }); nota(120, .2, { v: .8, f2: 45, tipo: 'sine', w: .06 }); }, bomba: () => { soffio(1.6, { v: 1, f: 900, f2: 60, tipo: 'lowpass' }); nota(90, 1.3, { v: 1, f2: 24, tipo: 'square', q: 300 }); },
+  premio: () => [523, 659, 784, 1047].forEach((f, i) => nota(f, .35, { v: .2, w: i * .09 })), via: () => [196, 196, 294].forEach((f, i) => nota(f, .25, { v: .3, tipo: 'sawtooth', q: 1600, w: i * .16 })), fine: () => [392, 370, 349, 262].forEach((f, i) => nota(f, .5, { v: .25, w: i * .24, tipo: 'sawtooth', q: 1100 })),
+  tasto: () => nota(660, .08, { v: .2, f2: 990, tipo: 'sine' }), cuore: () => { nota(58, .14, { v: .8, tipo: 'sine' }); nota(50, .18, { v: .6, tipo: 'sine', w: .2 }); }, buio: () => { nota(220, 1.3, { v: .35, f2: 40, tipo: 'sawtooth', q: 900 }); soffio(.08, { v: .5, f: 4000 }); },
+};
+export const suona = (n, ...a) => { if (!A || muto || A.state !== 'running') return; V[n](...a); };
+// musica: un basso che incalza man mano che le ondate crescono
+const LINEA = [0, 0, 12, 0, 3, 0, 10, 7, 0, 0, 12, 0, 6, 5, 3, 1]; let passo = 0, prossimo = 0;
+export function musica(ondata, attiva) {
+  if (!A || !attiva || muto || A.state !== 'running') { prossimo = 0; return; } if (prossimo < A.currentTime) prossimo = A.currentTime + .05; const d = 60 / (104 + Math.min(50, ondata * 5)) / 4 * 2;
+  while (prossimo < A.currentTime + .15) { const w = prossimo - A.currentTime, i = passo++ % 16; nota(55 * 2 ** (LINEA[i] / 12), d * .9, { v: .34, tipo: 'sawtooth', q: 420 + 300 * (i % 4 === 0), u: MU, w }); if (i % 4 === 0) nota(110, .13, { v: .7, f2: 40, tipo: 'sine', u: MU, w }); if (i % 2) soffio(.04, { v: .1, f: 7000, u: MU, w }); if (i % 8 === 4) soffio(.14, { v: .28, f: 1700, u: MU, w }); prossimo += d; }
+}

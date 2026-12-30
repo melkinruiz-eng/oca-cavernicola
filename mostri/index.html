@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>Mostri in casa</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="Sparatutto in realtà aumentata: i mostri escono dalle porte e dai muri di casa tua e il telefono è la tua arma.">
+<meta name="theme-color" content="#0c1a17"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Mostri in casa">
+<link rel="icon" href="data:,"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@500;700&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"../lib/three/build/three.module.js"}}</script>
+<style>
+:root{color-scheme:dark;--notte:#0c1a17;--melma:#b6f000;--rosso:#ff4a2e;--luce:#fff6df;--su:max(12px,env(safe-area-inset-top));--giu:max(16px,env(safe-area-inset-bottom));--sx:max(16px,env(safe-area-inset-left));--dx:max(16px,env(safe-area-inset-right))}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--notte);color:var(--luce);font:500 16px/1.4 Rubik,system-ui,sans-serif;touch-action:none;overscroll-behavior:none;position:fixed;inset:0;width:100%}
+video,canvas,#buio,#male,#schizzi,#hud,.scheda{position:absolute;inset:0;width:100%;height:100%}
+video{object-fit:cover;background:var(--notte)}#buio,#male,#schizzi{pointer-events:none}
+#buio{background:radial-gradient(circle at 50% 50%,rgba(255,240,190,.06) 0,rgba(0,0,0,.1) 17vmin,rgba(0,0,0,.95) 46vmin);opacity:0;transition:opacity .25s}
+#male{box-shadow:inset 0 0 90px 30px var(--rosso);opacity:0}
+#schizzi i{position:absolute;border-radius:50% 45% 55% 48%;transition:opacity 2.4s,transform 2.6s ease-in}
+#hud{pointer-events:none;display:none}.gioca #hud,.porte #hud{display:block}.porte .solo-gioco,.gioca .solo-porte{display:none!important}
+h1,h2,b,.num{font-family:"Bowlby One",Impact,"Arial Black",sans-serif;font-weight:400}
+button{font:700 17px/1.1 Rubik,system-ui,sans-serif;color:var(--notte);background:var(--melma);border:0;border-radius:16px;min-height:52px;padding:0 22px;pointer-events:auto;touch-action:none}button:active{transform:translateY(2px);filter:brightness(.9)}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.due{background:rgba(8,18,15,.72);color:var(--luce)}
+#alto{position:absolute;top:var(--su);left:var(--sx);right:var(--dx);display:flex;justify-content:space-between;align-items:flex-start;gap:12px;text-shadow:0 1px 4px #000}
+#vitaBox{width:min(40vw,190px)}#vita{height:16px;border-radius:8px;background:rgba(8,18,15,.72);overflow:hidden;padding:3px}#vita i{display:block;height:100%;border-radius:5px;background:var(--melma);transition:width .2s}
+#ond{font-size:14px;margin-top:4px}#punti{font-size:26px;line-height:1;text-align:right}#combo{font-size:15px;color:var(--melma);text-align:right;min-height:20px}
+#fermo{min-height:44px;width:44px;padding:0;border-radius:14px}
+#radar{position:absolute;left:var(--sx);top:calc(var(--su) + 56px);width:92px;height:92px;opacity:.95}
+#mira{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;color:#fff;filter:drop-shadow(0 0 2px #000)}#mira.su{color:var(--rosso)}#mira.preso{transform:scale(1.35)}#mira{transition:transform .08s}
+.freccia{position:absolute;left:50%;top:50%;width:0;height:0;display:none}.freccia svg{position:absolute;left:-17px;top:-17px;width:34px;height:34px;filter:drop-shadow(0 0 3px #000)}
+#basso{position:absolute;left:var(--sx);right:var(--dx);bottom:var(--giu);display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+#sin{display:flex;flex-direction:column;gap:10px;align-items:flex-start}#sin button{min-width:112px;padding:0 14px}
+#spara{width:104px;height:104px;border-radius:50%;background:var(--rosso);color:#fff;font:400 17px "Bowlby One",Impact,sans-serif;border:5px solid rgba(255,255,255,.85);padding:0;margin-bottom:8px}
+#arma{display:block;text-align:right;text-shadow:0 1px 4px #000;margin-bottom:8px}#colpi{font-size:30px;line-height:1}#armaN{font-size:14px}
+#dx{display:flex;flex-direction:column;align-items:flex-end}
+#avviso{position:absolute;left:0;right:0;top:24%;text-align:center;font:400 clamp(26px,8vw,44px)/1.05 "Bowlby One",Impact,sans-serif;text-shadow:0 3px 0 #000,0 0 14px #000;opacity:0;transition:opacity .25s;padding:0 20px}#avviso small{display:block;font:700 17px/1.3 Rubik,sans-serif;margin-top:6px}
+#capo{position:absolute;left:18%;right:18%;top:calc(var(--su) + 158px);text-align:center;display:none;text-shadow:0 1px 4px #000;font-weight:700}#capo div{height:12px;border-radius:6px;background:rgba(8,18,15,.72);padding:2px;margin-top:3px}#capo i{display:block;height:100%;border-radius:4px;background:var(--rosso)}
+#guida{position:absolute;left:var(--sx);right:var(--dx);top:calc(var(--su) + 4px);background:rgba(8,18,15,.82);border-radius:18px;padding:14px 16px;font-size:16px}#guida h2{margin:0 0 4px;font-size:20px;line-height:1.1}#guida p{margin:0}
+#giuPorte{position:absolute;left:var(--sx);right:var(--dx);bottom:var(--giu);display:grid;gap:10px;max-width:440px;margin:auto}#giuPorte div{display:flex;gap:10px}#giuPorte div button{flex:1}
+.scheda{display:none;flex-direction:column;padding:calc(var(--su) + 14px) var(--dx) var(--giu) var(--sx);align-items:center;text-align:center}.scheda.si{display:flex}
+#menu{justify-content:space-between}#menu h1{font-size:clamp(44px,14.5vw,84px);line-height:.9;margin:2vh 0 0;text-shadow:0 5px 0 #06100d}#menu .piede{width:min(100%,430px);display:grid;gap:10px}#menu p{margin:0;font-size:16px;text-shadow:0 1px 4px #000}#menu button{min-height:62px;font-size:21px}#rec{color:var(--melma);font-weight:700}
+.piena{background:rgba(6,16,13,.86);justify-content:center;gap:14px;overflow:auto;touch-action:pan-y}.piena h2{font-size:clamp(30px,9vw,46px);line-height:1;margin:0}.piena p{margin:0;max-width:420px}.piena>button{width:min(100%,360px)}
+#scelte{display:grid;gap:10px;width:min(100%,400px)}#scelte button{background:#1d3a33;color:var(--luce);text-align:left;padding:14px 18px;border-radius:18px;font-weight:500;line-height:1.3}#scelte b{display:block;font-size:19px;color:var(--melma);margin-bottom:2px}
+.cifre{display:flex;gap:26px;justify-content:center}.cifre span{display:block;font-size:14px}.cifre .num{font-size:32px;line-height:1.1}
+@media(orientation:landscape) and (max-height:500px){#menu h1{font-size:44px}#capo{top:var(--su);left:32%;right:32%}#scelte{grid-template-columns:repeat(3,1fr);width:100%}#avviso{top:14%}#sin{flex-direction:row}#guida{max-width:60%}#menu{align-items:flex-start;text-align:left}}
+</style></head><body>
+<video id="video" playsinline muted autoplay></video><canvas id="tela"></canvas><div id="buio"></div><div id="schizzi"></div><div id="male"></div>
+<div id="hud">
+ <svg id="mira" viewBox="0 0 46 46" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="23" cy="23" r="13"/><path d="M23 2v9M23 35v9M2 23h9M35 23h9"/><circle cx="23" cy="23" r="1.5" fill="currentColor"/></svg>
+ <div class="solo-gioco"><div id="alto"><div id="vitaBox"><div id="vita"><i></i></div><div id="ond"></div></div><div style="display:flex;gap:12px"><div><div id="punti" class="num">0</div><div id="combo" class="num"></div></div><button id="fermo" class="due" aria-label="Pausa"><svg width="16" height="18" viewBox="0 0 16 18" fill="currentColor"><rect width="5" height="18" rx="1.5"/><rect x="11" width="5" height="18" rx="1.5"/></svg></button></div></div>
+ <canvas id="radar" width="184" height="184"></canvas><div id="capo"><span></span><div><i></i></div></div><div id="frecce"></div>
+ <div id="basso"><div id="sin"><button id="bomba" class="due">Bomba</button><button id="cambia" class="due">Cambia arma</button><button id="pugno" class="due">Pugno</button><button id="ricarica" class="due">Ricarica</button></div><div id="dx"><div id="arma"><div id="colpi" class="num"></div><div id="armaN"></div></div><button id="spara">Spara</button></div></div></div>
+ <div id="avviso"></div>
+ <div class="solo-porte"><div id="guida"><h2>Da dove entrano i mostri?</h2><p>Inquadra una porta, punta il mirino dove tocca il pavimento e segna il varco. Vanno bene anche finestre e soffitto.</p></div>
+ <div id="giuPorte"><button id="segna">Segna un varco qui</button><div><button id="togli" class="due">Togli l'ultimo</button><button id="inizia" class="due">Inizia</button></div></div></div>
+</div>
+<section id="menu" class="scheda si"><h1>Mostri<br>in casa</h1><div class="piede"><p id="rec"></p><p>Il telefono è la tua arma. Resta sul posto e gira su te stesso: arrivano da ogni parte.</p><button id="gioca" disabled>Preparo i mostri…</button></div></section>
+<section id="premio" class="scheda piena"><h2></h2><p>Scegli un premio per la prossima ondata.</p><div id="scelte"></div></section>
+<section id="pausa" class="scheda piena"><h2>Pausa</h2><button id="riprendi">Riprendi</button><button id="audio" class="due">Togli l'audio</button><button id="abbandona" class="due">Torna all'inizio</button></section>
+<section id="fine" class="scheda piena"><h2>Ti hanno preso!</h2><div class="cifre"></div><p id="esito"></p><button id="ancora">Gioca ancora</button><button id="nuovi" class="due">Segna altri varchi</button></section>
+<section id="manca" class="scheda piena"><h2></h2><p></p><button id="riprova">Riprova</button><button id="lostesso" class="due">Gioca lo stesso</button></section>
+<script type="module" src="js/main.js"></script></body></html>
