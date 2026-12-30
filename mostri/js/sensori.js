@@ -13,10 +13,14 @@ function arriva(e) {
   if (!base) { av.set(0, 0, -1).applyQuaternion(q); base = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.atan2(-av.x, -av.z)); }
   storia.push({ t: performance.now(), q: q.premultiply(base) }); if (storia.length > 30) storia.shift(); sensori.vero = true;
 }
+// dentro una pagina di Claude telecamera e movimento passano da un permesso della pagina; sul sito questo non esiste e si salta
+let permessi = null; try { window.claude?.use?.('permissions').then(p => { permessi = p; }).catch(() => {}); } catch { /* niente permessi da chiedere */ }
+export async function permessoPagina() { if (!permessi) return; try { await Promise.race([permessi.request(['camera', 'motion']), new Promise(r => setTimeout(r, 60000))]); } catch { /* si prova lo stesso */ } }
 // va chiamata dentro il tocco del giocatore: l'iPhone chiede il permesso solo cosi'
 export async function chiediMovimento() {
   try { const D = window.DeviceOrientationEvent; if (!D) return false;
-    if (D.requestPermission && await D.requestPermission() !== 'granted') return false;
+    const Mo = window.DeviceMotionEvent, chieste = []; if (D.requestPermission) chieste.push(D.requestPermission()); if (Mo?.requestPermission) chieste.push(Mo.requestPermission());
+    if (chieste.length && !(await Promise.allSettled(chieste)).some(r => r.value === 'granted')) return false;
     addEventListener('deviceorientation', arriva); await new Promise(r => { const t0 = Date.now(), k = setInterval(() => { if (sensori.vero || Date.now() - t0 > 1200) { clearInterval(k); r(); } }, 50); });
     return sensori.vero;
   } catch { return false; }
@@ -35,10 +39,10 @@ export function leggi(out) {
 }
 // senza giroscopio (computer) ci si guarda intorno trascinando
 export function trascina(el) {
-  let p = null; el.addEventListener('pointerdown', e => { p = [e.clientX, e.clientY]; });
+  let p = null, dito = -1; el.addEventListener('pointerdown', e => { p = [e.clientX, e.clientY]; dito = e.pointerId; });
   addEventListener('pointermove', e => { if (sensori.vero) return; if (document.pointerLockElement) { sensori.yaw -= e.movementX * .003; sensori.pitch = Math.max(-1.4, Math.min(1.4, sensori.pitch - e.movementY * .003)); return; }
-    if (!p) return; sensori.yaw += (e.clientX - p[0]) * .005; sensori.pitch = Math.max(-1.4, Math.min(1.4, sensori.pitch + (e.clientY - p[1]) * .005)); p = [e.clientX, e.clientY]; });
-  addEventListener('pointerup', () => { p = null; });
+    if (!p || e.pointerId !== dito) return; sensori.yaw += (e.clientX - p[0]) * .005; sensori.pitch = Math.max(-1.4, Math.min(1.4, sensori.pitch + (e.clientY - p[1]) * .005)); p = [e.clientX, e.clientY]; });
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === dito) p = null; });
 }
 // quanto e' largo il campo visivo di cio' che si vede davvero, dopo il ritaglio del video a tutto schermo
 export function campo(video, w, h) {

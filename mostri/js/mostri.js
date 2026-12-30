@@ -19,9 +19,11 @@ export const TIPI = {
 };
 const CARTE = {}, riserva = {}, C = new THREE.Vector3(), D = new THREE.Vector3(), LATO = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 export const vivi = [], palle = [];
+// i modelli sono file glb scritti in base64 dentro un json: certe pagine non servono i .glb
+export const modello = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); const s = atob((await r.json()).glb), b = new Uint8Array(s.length); for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i); return new GLTFLoader().parseAsync(b.buffer, ''); };
 export async function carica(url, avanza) {
-  const L = new GLTFLoader(); let fatti = 0; const nomi = Object.keys(TIPI);
-  await Promise.all(nomi.map(async n => { const g = await L.loadAsync(`${url}${n}.glb`), clip = {}; for (const a of g.animations) { const k = a.name.split('|').pop().replace(/\.\d+$/, ''); if (!clip[k]) clip[k] = a; }
+  let fatti = 0; const nomi = Object.keys(TIPI);
+  await Promise.all(nomi.map(async n => { const g = await modello(`${url}${n}.json`), clip = {}; for (const a of g.animations) { const k = a.name.split('|').pop().replace(/\.\d+$/, ''); if (!clip[k]) clip[k] = a; }
     g.scene.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g.scene, true); CARTE[n] = { s: g.scene, clip, h: b.max.y - b.min.y, y0: b.min.y }; avanza(++fatti / nomi.length); }));
 }
 const LONTANO = 1e4;
