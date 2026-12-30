@@ -4,7 +4,7 @@ const G = Math.PI / 180, Z = new THREE.Vector3(0, 0, 1), ALZA = new THREE.Quater
 const eu = new THREE.Euler(), giro = new THREE.Quaternion(), qa = new THREE.Quaternion(), av = new THREE.Vector3();
 // l'immagine della telecamera arriva in ritardo rispetto al giroscopio: usando la posa di poco fa i mostri restano incollati alla casa
 const RITARDO = 50;
-export const sensori = { vero: false, video: false, posa: new THREE.Quaternion(), yaw: 0, pitch: 0 };
+export const sensori = { vero: false, video: false, posa: new THREE.Quaternion(), fuoco: 1, conta: true, yaw: 0, pitch: 0 };
 const storia = []; let base = null;
 function arriva(e) {
   if (e.alpha == null || e.beta == null) return;
@@ -17,12 +17,12 @@ function arriva(e) {
 let permessi = null; try { window.claude?.use?.('permissions').then(p => { permessi = p; }).catch(() => {}); } catch { /* niente permessi da chiedere */ }
 export async function permessoPagina() { if (!permessi) return; try { await Promise.race([permessi.request(['camera', 'motion']), new Promise(r => setTimeout(r, 60000))]); } catch { /* si prova lo stesso */ } }
 // passi: il giroscopio sente solo le rotazioni; che si cammina lo dice l'accelerometro, dal su e giu' del corpo.
-// Serve un ritmo (due colpi a distanza di un passo), altrimenti girarsi di scatto o toccare lo schermo sembrerebbe camminare
+// Serve un ritmo regolare (quattro colpi alla stessa distanza), altrimenti muovere le braccia, girarsi di scatto o toccare lo schermo sembrerebbe camminare
 const cam = { liscio: 0, su: false, ultimo: -9, ritmo: 0, t: 0 }; sensori.passi = 0;
 function scossa(e) {
   const a = e.acceleration, g = e.accelerationIncludingGravity; if (!a || a.x == null || !g || g.x == null) return; const x = g.x - a.x, y = g.y - a.y, z = g.z - a.z, n = Math.hypot(x, y, z); if (n < 5) return;
   const t = performance.now() / 1000, dt = Math.min(.1, t - cam.t || .016), r = e.rotationRate, gira = r ? Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0) : 0; cam.t = t; cam.liscio += ((a.x * x + a.y * y + a.z * z) / n - cam.liscio) * Math.min(1, dt / .07);
-  if (!cam.su && cam.liscio > .9) { cam.su = true; const d = t - cam.ultimo; if (d < .28) return; cam.ultimo = t; if (gira > 130) { cam.ritmo = 0; return; } cam.ritmo = d < 1.1 ? cam.ritmo + 1 : 0; if (cam.ritmo === 1) sensori.passi += 2; else if (cam.ritmo > 1) sensori.passi++; }
+  if (!cam.su && cam.liscio > 1.15) { cam.su = true; const d = t - cam.ultimo; if (d < .3) { cam.ritmo = 0; return; } cam.ultimo = t; const regolare = d > .38 && d < .9 && (!cam.ritmo || Math.abs(d - cam.d) < cam.d * .3); cam.d = d; if (gira > 80 || !sensori.conta) { cam.ritmo = 0; return; } cam.ritmo = regolare ? cam.ritmo + 1 : 0; if (cam.ritmo === 3) sensori.passi += 3; else if (cam.ritmo > 3) sensori.passi++; }
   else if (cam.su && cam.liscio < .1) cam.su = false;
 }
 // va chiamata dentro il tocco del giocatore: l'iPhone chiede il permesso solo cosi'
@@ -55,6 +55,6 @@ export function trascina(el) {
 }
 // quanto e' largo il campo visivo di cio' che si vede davvero, dopo il ritaglio del video a tutto schermo
 export function campo(video, w, h) {
-  if (!sensori.video || !video.videoWidth) return 62; const V = video.videoWidth, H = video.videoHeight, s = Math.max(w / V, h / H), f = Math.max(V, H) * s / 2 / Math.tan(32.5 * G);
+  if (!sensori.video || !video.videoWidth) return 62; const V = video.videoWidth, H = video.videoHeight, s = Math.max(w / V, h / H), f = Math.max(V, H) * s / 2 / Math.tan(32.5 * G) * sensori.fuoco;
   return 2 * Math.atan(h / 2 / f) / G;
 }

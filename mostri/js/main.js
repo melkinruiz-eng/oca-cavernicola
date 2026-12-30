@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as W from './mondo.js';
 import * as M from './mostri.js';
 import { sensori, chiediMovimento, chiediTelecamera, permessoPagina, risveglia, leggi, trascina, campo } from './sensori.js';
+import { ricorda, aggancia, assesta, trova } from './ancora.js';
 import { accendi, suona, musica, zitto, eMuto } from './suoni.js';
 // GLTFLoader di norma legge le immagini con fetch(blob:), che le pagine di Claude bloccano: cosi' usa una normale immagine
 try { window.createImageBitmap = undefined; } catch { /* resta com'era */ }
@@ -11,7 +12,7 @@ const R = new THREE.WebGLRenderer({ canvas: tela, alpha: true, antialias: true, 
 const ARMI = { pistola: { nome: 'Pistola', danno: 1, cad: .2, colpi: 12, lunga: .26 }, mitra: { nome: 'Mitra', danno: .6, cad: .085, colpi: 45, lunga: .5 }, fucile: { nome: 'Fucile a pompa', danno: 4, cad: .75, colpi: 6, cono: .13, lunga: .62 } };
 const mani = new THREE.Scene(), camMani = new THREE.PerspectiveCamera(50, 1, .01, 5), braccio = new THREE.Group(), modelli = {}, vampa = new THREE.Sprite(new THREE.SpriteMaterial({ map: W.TLUCE, color: 0xffc34d, transparent: true, blending: THREE.AdditiveBlending, depthTest: false }));
 mani.add(new THREE.HemisphereLight(0xffffff, 0x777066, 2.4), braccio); { const l = new THREE.DirectionalLight(0xffffff, 2); l.position.set(-1, 2, 1); mani.add(l); } vampa.visible = false; braccio.add(vampa);
-let stato = 'carica', P = null, varchi = [], anteprima = null, tasto = false, ultimoT = 0, pronto = false, inPausaDa = '';
+let stato = 'carica', P = null, varchi = [], tasto = false, ultimoT = 0, pronto = false, inPausaDa = '';
 const dir = new THREE.Vector3(), inv = new THREE.Quaternion(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), quadro = new THREE.Vector3();
 const orecchio = p => tmp2.copy(p).applyQuaternion(inv).clone(), caso = a => a[Math.floor(Math.random() * a.length)];
 const record = { leggi: () => { try { return JSON.parse(localStorage.getItem('mostri-in-casa')) || {}; } catch { return {}; } }, scrivi: q => { try { localStorage.setItem('mostri-in-casa', JSON.stringify(q)); } catch { /* memoria chiusa: pazienza */ } } };
@@ -25,7 +26,7 @@ function ondata() {
   const capo = n % 5 === 0; if (capo) { P.coda.length = Math.round(P.coda.length * .6); P.coda.splice(3, 0, n % 10 === 0 ? 'yellowdragon' : 'cyclops'); } P.tot = P.coda.length; P.buio = n % 3 === 0; P.attesa = 2.4; P.nati = 0; stato = 'gioco'; classe('gioca'); scheda(''); $('#buio').style.opacity = 0;
   avviso(`Ondata ${n}`, capo ? 'Arriva un gigante!' : P.buio ? 'Qualcuno ha spento la luce…' : n === 1 ? sensori.vero ? 'Punta col telefono e tocca per sparare' : 'Trascina per guardarti intorno' : ''); suona('via'); if (P.buio) setTimeout(() => { if (P.buio && stato === 'gioco') { suona('buio'); $('#buio').style.opacity = 1; } }, 1400); disegna();
 }
-function comincia() { M.pulisci(); P = nuova(); $('#schizzi').replaceChildren(); for (const v of varchi) v.m.visible = true; if (anteprima) { W.togliVarco(anteprima); anteprima = null; } ondata(); }
+function comincia() { M.pulisci(); P = nuova(); $('#schizzi').replaceChildren(); for (const v of varchi) v.m.visible = true; ondata(); }
 const DIFF = () => 1 + Math.max(0, P.ondata - 4) * .09;
 function fuori() { // il prossimo mostro: all'inizio davanti, poi da qualunque parte
   const t = P.coda.shift(), T = M.TIPI[t]; camera.getWorldDirection(dir); const yaw = Math.atan2(dir.x, -dir.z), largo = Math.min(Math.PI, .5 + (P.ondata - 1) * .75 + P.nati * .28), ang = yaw + (Math.random() * 2 - 1) * largo; P.nati++;
@@ -87,11 +88,14 @@ function cammina(dt) {
   if (sensori.passi > visti) { camera.getWorldDirection(tmp); tmp.y = 0; if (tmp.lengthSq() > .04 && ['gioco', 'porte'].includes(stato)) resta.addScaledVector(tmp.normalize(), PASSO * Math.min(3, sensori.passi - visti)); visti = sensori.passi; }
   if (resta.lengthSq() < 1e-6) return; const k = Math.min(1, dt * 5); let x = resta.x * k, z = resta.z * k; resta.x -= x; resta.z -= z; if (!sensori.video) { const s = W.stanza.position, l = 3.6; x = Math.max(-l, Math.min(l, x - s.x)) + s.x; z = Math.max(-l, Math.min(l, z - s.z)) + s.z; } W.sposta(x, z); M.sposta(x, z);
 }
+// girandosi il telefono non ruota su se stesso: gira intorno al corpo, tenuto a braccia piegate
+const BRACCIA = .33, davanti = new THREE.Vector3(0, 0, -BRACCIA), prima = new THREE.Quaternion();
+function braccia() { if (!sensori.vero || stato === 'menu') return; camera.getWorldDirection(tmp); tmp.y = 0; if (tmp.lengthSq() < .06) return; tmp.normalize().multiplyScalar(BRACCIA); const x = tmp.x - davanti.x, z = tmp.z - davanti.z; davanti.copy(tmp); W.sposta(x, z); M.sposta(x, z); }
 function giro(t) {
   requestAnimationFrame(giro); const dt = Math.min(.05, (t - ultimoT) / 1000 || .016); ultimoT = t; const fov = stato === 'menu' ? 58 : campo(video, innerWidth, innerHeight); if (Math.abs(camera.fov - fov) > .05 || camera.vecchio !== camera.aspect) { camera.fov = fov; camera.vecchio = camera.aspect; camera.updateProjectionMatrix(); }
   if (stato === 'menu') { camera.quaternion.identity(); for (const m of posaMenu) m.mix.update(dt); } else leggi(camera.quaternion); inv.copy(camera.quaternion).invert(); W.stanza.visible = !sensori.video; if (avT > 0 && (avT -= dt) <= 0) $('#avviso').style.opacity = 0; if (bT > 0 && (bT -= dt) <= 0) $('#mira').classList.remove('preso');
-  cammina(dt);
-  if (stato === 'porte') { camera.getWorldDirection(dir); const d = W.puntoDaMira(dir); if (!anteprima || anteprima.tipo !== d.tipo) { if (anteprima) W.togliVarco(anteprima); anteprima = W.nuovoVarco(d); anteprima.vita = 1e9; anteprima.eta = 1; } const b = W.nuovoVarco(d); anteprima.m.position.copy(b.m.position); anteprima.m.quaternion.copy(b.m.quaternion); W.togliVarco(b); }
+  W.segno.visible = stato === 'porte'; cammina(dt); braccia(); if (stato !== 'menu') { const v = 2 * Math.acos(Math.min(1, Math.abs(prima.dot(camera.quaternion)))) / dt; prima.copy(camera.quaternion); aggancia(varchi, video, camera, v); assesta(varchi, dt); }
+  if (stato === 'porte') { camera.getWorldDirection(dir); W.mettiSegno(W.puntoDaMira(dir)); }
   if (P && ['gioco', 'premio', 'fine'].includes(stato)) {
     P.tempo += dt; for (const k of ['cadT', 'pugnoT']) P[k] = Math.max(0, P[k] - dt); if (P.ricT > 0 && (P.ricT -= dt) <= 0) { P.ricT = 0; P.colpi[P.arma] = capienza(P.arma); disegna(); } if (P.comboT > 0 && (P.comboT -= dt) <= 0) { P.combo = 0; disegna(); } P.male = Math.max(0, P.male - dt * 1.7); $('#male').style.opacity = Math.max(P.male, P.vita < P.max * .3 && stato === 'gioco' ? .35 + .2 * Math.sin(P.tempo * 6) : 0);
     for (const v of varchi) if (v.pronto) v.pronto = Math.max(0, v.pronto - dt);
@@ -110,15 +114,15 @@ async function avvia() {
 function segna() { viaMenu(); M.pulisci(); P = null; stato = 'porte'; classe('porte'); scheda(''); for (const v of varchi) v.m.visible = true; contaVarchi(); }
 const contaVarchi = () => { $('#inizia').textContent = varchi.length ? `Inizia (${varchi.length} ${varchi.length === 1 ? 'varco' : 'varchi'})` : 'Inizia senza varchi'; $('#togli').style.display = varchi.length ? '' : 'none'; $('#segna').disabled = varchi.length >= 8; $('#segna').textContent = varchi.length >= 8 ? 'Otto varchi bastano' : 'Segna un varco qui'; };
 $('#gioca').onclick = $('#riprova').onclick = avvia; $('#lostesso').onclick = segna;
-$('#segna').onclick = () => { camera.getWorldDirection(dir); const v = W.nuovoVarco(W.puntoDaMira(dir)); v.vita = 1e9; v.fisso = true; varchi.push(v); suona('varco', orecchio(v.pos)); contaVarchi(); }; $('#togli').onclick = () => { const v = varchi.pop(); if (v) W.togliVarco(v); suona('tasto'); contaVarchi(); }; $('#inizia').onclick = comincia; $('#ancora').onclick = comincia; $('#nuovi').onclick = segna;
+$('#segna').onclick = () => { camera.getWorldDirection(dir); const d = W.puntoDaMira(dir); d.t ||= d.pos.clone(); const v = W.nuovoVarco(d); v.vita = 1e9; v.fisso = true; const ok = ricorda(v, video, camera); if (sensori.video) avviso(ok ? 'Agganciato!' : 'Segnato', ok ? 'Il varco resta fisso qui' : 'Qui si riconosce poco: se si muove, toglilo e punta un angolo della porta', ok ? 1.3 : 3); varchi.push(v); suona('varco', orecchio(v.pos)); contaVarchi(); }; $('#togli').onclick = () => { const v = varchi.pop(); if (v) W.togliVarco(v); suona('tasto'); contaVarchi(); }; $('#inizia').onclick = comincia; $('#ancora').onclick = comincia; $('#nuovi').onclick = segna;
 let ditoSpara = -1; const premi = (id, f) => $(id).addEventListener('pointerdown', e => { e.stopPropagation(); if (stato === 'gioco') f(); });
 premi('#spara', () => { tasto = true; spara(); }); $('#spara').addEventListener('pointerdown', e => { ditoSpara = e.pointerId; }); premi('#ricarica', ricarica); premi('#pugno', pugno); premi('#bomba', bomba); premi('#cambia', () => cambia(P.armi[(P.armi.indexOf(P.arma) + 1) % P.armi.length]));
 tela.addEventListener('pointerdown', e => { if (stato === 'gioco' && (sensori.vero || document.pointerLockElement)) { tasto = true; ditoSpara = e.pointerId; spara(); } }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === ditoSpara) tasto = false; });
 addEventListener('keydown', e => { if (stato !== 'gioco' || e.repeat) return; if (e.code === 'Space') { tasto = true; e.preventDefault(); } if (e.key === 'r') ricarica(); if (e.key === 'f') pugno(); if (e.key === 'b') bomba(); if (e.key === 'q') cambia(P.armi[(P.armi.indexOf(P.arma) + 1) % P.armi.length]); }); addEventListener('keyup', () => { tasto = false; });
-const ferma = () => { if (stato !== 'gioco') return; stato = 'pausa'; tasto = false; scheda('pausa'); }; $('#fermo').onclick = ferma; $('#riprendi').onclick = () => { accendi(); stato = 'gioco'; scheda(''); }; $('#audio').onclick = () => { zitto(!eMuto()); $('#audio').textContent = eMuto() ? 'Rimetti l\'audio' : 'Togli l\'audio'; }; $('#abbandona').onclick = () => { $('#buio').style.opacity = 0; $('#male').style.opacity = 0; P = null; menu(); };
+const ferma = () => { if (stato !== 'gioco') return; stato = 'pausa'; tasto = false; scheda('pausa'); }; $('#fermo').onclick = ferma; $('#riprendi').onclick = () => { accendi(); stato = 'gioco'; scheda(''); }; $('#audio').onclick = () => { zitto(!eMuto()); $('#audio').textContent = eMuto() ? 'Rimetti l\'audio' : 'Togli l\'audio'; }; $('#passi').onclick = () => { sensori.conta = !sensori.conta; $('#passi').textContent = sensori.conta ? 'Gioco stando fermo' : 'Cammino per le stanze'; }; $('#abbandona').onclick = () => { $('#buio').style.opacity = 0; $('#male').style.opacity = 0; P = null; menu(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) ferma(); else { risveglia(video); navigator.wakeLock?.request('screen').catch(() => {}); } }); for (const n of ['gesturestart', 'contextmenu', 'dblclick']) addEventListener(n, e => e.preventDefault()); trascina(tela);
 // --- caricamento
 try { await Promise.all([M.carica('mod/', k => { $('#gioca').textContent = `Preparo i mostri… ${Math.round(k * 100)}%`; }), ...Object.keys(ARMI).map(async n => { const g = (await M.modello(`mod/${n}.json`)).scene, b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), x = new THREE.Group(), y = new THREE.Group(); g.traverse(o => { if (o.isMesh) o.material = new THREE.MeshLambertMaterial({ color: o.material.color }); }); /* i materiali originali arrivano trasparenti */ g.position.sub(c); x.add(g); x.scale.setScalar(ARMI[n].lunga / Math.max(s.x, s.z)); x.rotation.y = Math.PI / 2; y.add(x); y.position.z = -ARMI[n].lunga * .25; y.visible = n === 'pistola'; braccio.add(y); modelli[n] = y; })]);
   vampa.position.set(0, .045, -.36); pronto = true; $('#gioca').disabled = false; $('#gioca').textContent = 'Gioca'; menu(); requestAnimationFrame(giro);
 } catch (e) { console.error(e); $('#gioca').textContent = 'Non riesco a caricare: ricarica la pagina'; }
-if (location.search.includes('prova')) window.G = { mani, camMani, braccio, modelli, M, W, sensori, camera, ARMI, get P() { return P; }, get stato() { return stato; }, fuori, vinta, cambia, THREE, R };
+if (location.search.includes('prova')) window.G = { varchi, trova, mani, camMani, braccio, modelli, M, W, sensori, camera, ARMI, get P() { return P; }, get stato() { return stato; }, fuori, vinta, cambia, THREE, R };

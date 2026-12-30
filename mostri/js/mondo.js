@@ -33,9 +33,12 @@ export function puntoDaMira(dir) {
   const r = dir.y < 0 ? -PAV / -dir.y * h : 99;
   if (r < 1.3) { p.copy(dir).multiplyScalar(PAV / dir.y); return { tipo: 'pavimento', pos: p, nor: n.set(0, 1, 0), rx: .6, ry: .6 }; }
   n.set(-dir.x / h, 0, -dir.z / h);
-  if (r < 6) return { tipo: 'porta', pos: p.set(dir.x / h * r, PAV + .92, dir.z / h * r), nor: n, rx: .62, ry: 1.15 };
+  if (r < 6) return { tipo: 'porta', pos: p.set(dir.x / h * r, PAV + .92, dir.z / h * r), nor: n, rx: .62, ry: 1.15, t: new THREE.Vector3(dir.x / h * r, PAV, dir.z / h * r) };
   return { tipo: 'muro', pos: p.set(dir.x / h * MURO, Math.min(.9, dir.y / h * MURO), dir.z / h * MURO), nor: n, rx: .62, ry: .62 };
 }
+// il cerchietto che mostra dove si sta puntando mentre si segna: resta piccolo, il varco compare solo quando si preme
+export const segno = new THREE.Mesh(new THREE.RingGeometry(.1, .14, 32), new THREE.MeshBasicMaterial({ color: 0xb6f000, transparent: true, opacity: .95, side: THREE.DoubleSide, depthTest: false })); segno.visible = false; segno.renderOrder = 5; scena.add(segno);
+export function mettiSegno(d) { const a = d.t || d.pos; segno.position.copy(a); segno.quaternion.setFromUnitVectors(v.set(0, 0, 1), d.tipo === 'porta' ? Y : d.nor); segno.scale.setScalar(Math.max(.5, a.length() * .35)); }
 export function varcoACaso(ang, tipo) {
   const x = Math.sin(ang), z = -Math.cos(ang), n = new THREE.Vector3(-x, 0, -z), r = 2.6 + Math.random() * 1.2;
   if (tipo === 'pavimento') return { tipo, pos: new THREE.Vector3(x * r, PAV, z * r), nor: new THREE.Vector3(0, 1, 0), rx: .62, ry: .62 };
@@ -58,7 +61,7 @@ export const stanza = new THREE.Group(); { const M = c => new THREE.MeshLambertM
   const B = (x, y, z, w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c })); m.position.set(x, PAV + y, z); stanza.add(m); };
   B(1.6, 1, -4.44, 1, 2, .08, 0x8a5a3a); B(1.96, 1, -4.38, .06, .06, .06, 0xffd23f); B(-1.7, 1.5, -4.46, 1.3, 1, .05, 0x101c2b); B(-4.1, .4, .6, .8, .8, 2.4, 0xa3452f); B(-4.4, .85, .6, .25, .9, 2.4, 0xa3452f); B(4.2, 1, 1, .5, 2, 1.6, 0x6d4630); B(0, .01, 0, 3.4, .015, 2.6, 0x9c3b2c); B(0, .35, 4, 1.8, .7, .6, 0x6d4630); B(0, 1.2, 4.3, 1.5, .85, .06, 0x0b0f12); scena.add(stanza); }
 // chi gioca sta sempre al centro: quando cammina e' tutta la casa a scorrere dalla parte opposta
-export function sposta(x, z) { for (const q of varchi) { q.pos.x -= x; q.pos.z -= z; q.m.position.x -= x; q.m.position.z -= z; } for (const l of [crepe, scie]) for (const q of l) { q.m.position.x -= x; q.m.position.z -= z; } for (const q of pezzi) { q.p.x -= x; q.p.z -= z; } stanza.position.x -= x; stanza.position.z -= z; }
+export function sposta(x, z) { for (const q of varchi) { q.pos.x -= x; q.pos.z -= z; if (q.t) { q.t.x -= x; q.t.z -= z; } q.m.position.x -= x; q.m.position.z -= z; } for (const l of [crepe, scie]) for (const q of l) { q.m.position.x -= x; q.m.position.z -= z; } for (const q of pezzi) { q.p.x -= x; q.p.z -= z; } stanza.position.x -= x; stanza.position.z -= z; }
 export function passo(dt) {
   tempo.value += dt; lampo.intensity = Math.max(0, lampo.intensity - dt * 90);
   for (let i = varchi.length; i--;) { const q = varchi[i]; q.eta += dt; if (q.vita > 9e8) { q.m.material.uniforms.a.value = Math.min(1, q.eta * 3); continue; } q.vita -= dt; const a = Math.min(1, q.eta * 2.2, q.vita * 2.2); q.m.material.uniforms.a.value = Math.max(0, a); if (q.vita <= 0) togliVarco(q); }
