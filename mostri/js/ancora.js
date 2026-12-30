@@ -2,7 +2,7 @@
 // Cosi' il varco resta sulla porta vera anche se i sensori sbagliano. Le immagini restano nel telefono.
 import * as THREE from 'three';
 import { sensori } from './sensori.js';
-const N = 26, LATO = 240, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); let w = 0, h = 0, luce = new Float32Array(0), quando = 0;
+const N = 26, LATO = 240, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); let w = 0, h = 0, luce = new Float32Array(0), quando = 0, giro = 0;
 const inv = new THREE.Quaternion(), p = new THREE.Vector3(), q = new THREE.Vector3(), mx = new Float32Array(N * N), my = new Float32Array(N * N);
 function guarda(video, cam) { // la stessa inquadratura che si vede sullo schermo, piccola e in bianco e nero
   if (!sensori.video || video.readyState < 2 || !video.videoWidth) return false; const a = cam.aspect, W = Math.round(a < 1 ? LATO * a : LATO), H = Math.round(a < 1 ? LATO : LATO / a); if (W !== w || H !== h) { w = c.width = W; h = c.height = H; luce = new Float32Array(W * H); }
@@ -29,7 +29,8 @@ export function trova(v, cam) { // { x, y } sullo schermo e s = quanto appare pi
 // ogni tanto, quando il telefono e' quasi fermo, riporta al suo posto il varco inquadrato
 export function aggancia(varchi, video, cam, velocita) {
   const t = performance.now(); if (velocita > .5 || t - quando < 110) return; quando = t; const V = varchi.filter(v => v.foto && v.t); if (!V.length || !guarda(video, cam)) return;
-  for (const v of V) { const r = trova(v, cam); if (!r) { v.persi++; continue; } v.persi = 0; v.visto = t;
+  // la ricerca costa: una sola per volta, a turno tra i varchi inquadrati (per gli altri trova() esce subito)
+  for (let n = 0, fatto = false; n < V.length && !fatto; n++) { const i = (giro + n) % V.length, v = V[i], prima = v.ultimo, r = trova(v, cam); if (v.ultimo !== prima) { fatto = true; giro = i + 1; } if (!r) { v.persi++; continue; } v.persi = 0; v.visto = t;
     // se piu' ci si allontana dal centro piu' si sbaglia, e' l'obiettivo ad avere un campo diverso dal previsto
     const ux = r.cx - w / 2, uy = r.cy - h / 2, u2 = ux * ux + uy * uy; if (u2 > (h * .13) ** 2) { const k = (ux * (r.x - w / 2) + uy * (r.y - h / 2)) / u2; if (k > .8 && k < 1.25) sensori.fuoco = Math.max(.78, Math.min(1.3, sensori.fuoco * (1 + (k - 1) * .25))); }
     const f = fuoco(cam), d = v.t.length(), dist = Math.abs(Math.log(r.s)) > .07 ? Math.max(.6, Math.min(9, d / r.s)) : d; q.set((r.x - w / 2) / f, -(r.y - h / 2) / f, -1).applyQuaternion(cam.quaternion).normalize().multiplyScalar(d + (dist - d) * .3); q.sub(v.t).multiplyScalar(.45); (v.corr ||= new THREE.Vector3()).copy(q); }
