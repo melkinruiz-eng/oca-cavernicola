@@ -22,6 +22,8 @@ const VOCI = {
   alien: ['Tre pianeti visitati, nessuna recensione positiva.', 'Quando si gonfia mira alla bocca. Gli sputi si colpiscono in volo.'],
   cthulhu: ['Otto tentacoli e non trova mai le chiavi di casa.', 'Sputa da lontano: mira agli occhi quando si gonfia.'],
   demon: ['Fa paura a tutti tranne che a sua nonna.', 'Para tutto col coperchio. Aspetta la bocca aperta o dagli un pugno.'],
+  zombi: ['Gli hanno detto di aprire la mente. Ha esagerato.', 'Colpito al corpo cade e si rialza. Un colpo alla testa e resta giù.'],
+  zombina: ['Dorme da tre secoli e i capelli lo dimostrano.', 'Barcolla piano, poi scatta. Sparale mentre barcolla.'],
   cyclops: ['Un occhio solo, ma vede benissimo che cosa c\'è in frigo.', 'Mira all\'occhio. Dopo il morso resta senza fiato: è il momento.'],
   yellowdragon: ['Ha smesso di fumare tre volte.', 'Quando si gonfia, mira alla bocca. Le palle si colpiscono in volo.'],
 };
@@ -30,7 +32,7 @@ const tipi = () => Object.keys(M.TIPI), scoperti = () => tipi().filter(t => dati
 // il ritratto e' una foto del modello vero, scattata una volta sola in un angolo della tela
 function ritratto(tipo) {
   if (quale[tipo]) return quale[tipo]; const R = C.R; if (!studio) { studio = { s: new THREE.Scene(), c: new THREE.PerspectiveCamera(26, 1, .1, 20) }; const l = new THREE.DirectionalLight(0xffffff, 2); l.position.set(-1, 2, 3); studio.s.add(new THREE.HemisphereLight(0xffffff, 0x6b7a72, 2.2), l); }
-  const m = M.crea(tipo), a = m.T.alt, w = new THREE.Vector2(), n = 192, pr = R.getPixelRatio(); m.mix.stopAllAction(); m.ora = null; M.anima(m, 'Idle'); m.mix.update(.3); m.in_.scale.setScalar(m.k); m.in_.rotation.set(0, 0, 0); m.g.rotation.set(0, .45, 0); m.pos.set(0, 0, 0); for (const x of m.mats) { x.opacity = 1; x.emissive.set(0); } studio.s.add(m.g); m.ombra.visible = m.punto.visible = m.icona.visible = false; studio.c.position.set(0, a * .1, a * 3.1); studio.c.lookAt(0, 0, 0);
+  const m = M.crea(tipo), a = m.T.alt, w = new THREE.Vector2(), n = 192, pr = R.getPixelRatio(); m.mix.stopAllAction(); m.ora = null; M.anima(m, 'Idle'); m.mix.update(.3); m.in_.scale.setScalar(m.k); m.in_.rotation.set(0, 0, 0); m.g.rotation.set(0, .45, 0); m.pos.set(0, 0, 0); for (const x of m.mats) { x.opacity = 1; x.emissive.set(0); } studio.s.add(m.g); m.ombra.visible = m.punto.visible = m.icona.visible = false; const su = m.T.tomba ? .24 : 0; /* gli zombie sono alti e stretti: si fotografa il busto */ studio.c.position.set(0, a * (.1 + su), a * (su ? 1.75 : 3.1)); studio.c.lookAt(0, a * su, 0);
   R.getSize(w); R.setViewport(0, 0, n / pr, n / pr); R.setScissor(0, 0, n / pr, n / pr); R.setScissorTest(true); R.clear(); R.render(studio.s, studio.c); const c = document.createElement('canvas'), t = R.domElement; c.width = c.height = n; c.getContext('2d').drawImage(t, 0, t.height - n, n, n, 0, 0, n, n); R.clear(); R.setScissorTest(false); R.setViewport(0, 0, w.x, w.y); m.g.rotation.set(0, 0, 0); studio.s.remove(m.g); m.mix.stopAllAction(); m.ora = null; M.via(m); return quale[tipo] = c;
 }
 function mettiRitratto(box, tipo) { setTimeout(() => { try { const c = ritratto(tipo), k = document.createElement('canvas'); k.width = k.height = c.width; k.getContext('2d').drawImage(c, 0, 0); box.prepend(k); } catch (e) { console.error(e); } }, 0); return box; }

@@ -1,17 +1,17 @@
 // La regia: chi arriva, da dove, con quale ritmo e con quale annuncio. Tutto lo stato sta dentro la partita P.
 import * as M from './mostri.js';
 import * as W from './mondo.js';
-import { CREPA } from './varchi.js';
+import { CREPA, varchi as aperti } from './varchi.js';
 import { suona } from './suoni.js';
 import { annuncia, tempo } from './eventi.js';
-const ENTRA = [['greendemon', 1, 5], ['ghost', 1, 4], ['bat', 2, 4], ['crab', 3, 4], ['skull', 4, 4], ['alien', 5, 3], ['cthulhu', 6, 3], ['demon', 7, 3]]; // [chi, da quale ondata, quanto spesso]
+const ENTRA = [['greendemon', 1, 5], ['ghost', 1, 4], ['bat', 2, 4], ['crab', 3, 4], ['skull', 4, 4], ['alien', 5, 3], ['cthulhu', 6, 3], ['demon', 7, 3], ['zombi', 2, 4], ['zombina', 3, 3]]; // [chi, da quale ondata, quanto spesso]
 const caso = a => a[Math.floor(Math.random() * a.length)], TAU = Math.PI * 2, giro = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI, angolo = p => Math.atan2(p.x, -p.z);
 // l'ondata e' fatta di gruppi: due piccoli, poi un picco da direzioni opposte, poi si respira
 const grande = (n, i) => i % 3 === 2 ? 2 + Math.min(4, Math.floor(n / 2)) : 1 + Math.min(2, Math.floor((n + (i % 3)) / 4));
 export function prepara(P) {
   const n = P.ondata, sacco = [], quanti = n === 1 ? 6 : Math.min(28, 5 + n * 2); for (const [k, da, q] of ENTRA) if (n >= da) for (let i = 0; i < q; i++) sacco.push(k);
   P.coda = []; for (let i = 0; i < quanti; i++) P.coda.push(caso(sacco));
-  const nuovo = ENTRA.find(e => e[1] === n); if (n === 1) P.coda[0] = 'greendemon', P.coda[1] = 'ghost'; else if (nuovo) { P.coda[0] = nuovo[0]; P.coda[3] = nuovo[0]; } // chi debutta entra per primo e da solo
+  const nuovo = ENTRA.filter(e => e[1] === n).map(e => e[0]); if (n === 1) P.coda[0] = 'greendemon', P.coda[1] = 'ghost'; else if (nuovo.length) { P.coda[0] = nuovo[0]; P.coda[3] = nuovo[1] || nuovo[0]; } // chi debutta entra per primo e da solo
   const capo = n % 5 === 0 ? n % 10 === 0 ? 'yellowdragon' : 'cyclops' : ''; if (capo) { P.coda.length = Math.round(P.coda.length * (n < 10 ? .5 : .6)); P.coda.splice(3, 0, capo); }
   avvia(P, P.coda); return capo;
 }
@@ -21,7 +21,14 @@ export function avvia(P, pool) {
   const conta = {}; for (const t of [...P.coda, ...pool]) conta[t] = (conta[t] || 0) + 1; for (const t in conta) M.prepara(t, Math.min(M.TIPI[t].capo ? 1 : t === 'greendemon' && n > 1 ? 6 : 3, conta[t] * 3));
 }
 // sceglie il varco: quello segnato piu' vicino alla direzione voluta, oppure uno strappo nuovo
+// gli zombie vengono solo da sottoterra: da una tomba gia' aperta li' vicino, oppure da una nuova che spunta dove c'e' posto
+function scegliTomba(ang) {
+  const lontana = v => Math.hypot(v.pos.x, v.pos.z), tombe = aperti.filter(v => v.tipo === 'tomba'), libere = tombe.filter(v => !v.occupato && !M.vivi.some(m => m.varco === v && m.stato === 'esce') && v.eta > CREPA && v.vita > 1 && lontana(v) > 1.3 && lontana(v) < 6);
+  if (libere.length && (tombe.length > 2 || Math.random() < .65)) { libere.sort((a, b) => Math.abs(giro(angolo(a.pos) - ang)) - Math.abs(giro(angolo(b.pos) - ang))); if (tombe.length > 2 || Math.abs(giro(angolo(libere[0].pos) - ang)) < 1.5) return libere[0]; }
+  let d; for (let i = 0; i < 14; i++) { d = W.varcoACaso(ang + (i % 2 ? 1 : -1) * i * .22, 'tomba'); if (aperti.every(v => Math.hypot(v.pos.x - d.pos.x, v.pos.z - d.pos.z) > 1.7 || v.tipo === 'soffitto' || !v.m.visible && v.eta >= 0)) break; } return W.nuovoVarco(d);
+}
 function scegliVarco(T, ang, varchi, n, lontanoDa, imposto) {
+  if (T.tomba && imposto?.tipo !== 'tomba') return scegliTomba(ang);
   if (imposto?.m) return imposto; if (imposto) { const v = W.nuovoVarco(imposto); if (T.capo) v.m.scale.multiplyScalar(1.7); return v; } // lo decide la missione
   const liberi = varchi.filter(v => { const r = Math.hypot(v.pos.x, v.pos.z); return !v.pronto && !v.occupato && r > 1.2 && r < 7 && !(lontanoDa && v.pos.distanceTo(lontanoDa) < .8); }); let v = null;
   if (liberi.length && !T.capo && Math.random() < .75) { let b = 9; for (const q of liberi) { const d = Math.abs(giro(angolo(q.pos) - ang)) + Math.random() * .9; if (d < b) { b = d; v = q; } } }
@@ -37,8 +44,8 @@ function chiama(P, K, extra) {
     ang = P.lato + (Math.random() - .5) * .7; if (picco && P.resta % 2 && n > 1) ang = P.lato + (n === 2 ? Math.sign(giro(yaw - P.lato) || 1) * 1.7 : Math.PI + (Math.random() - .5) * .6); }
   const v = scegliVarco(T, ang, K.varchi, n, spia_?.pos, K.dove(T)), spalle = Math.abs(giro(angolo(v.pos) - yaw)) > 1.05, prima = T.capo ? 1.6 : spalle ? 1.6 : 1; let t = prima; if (spalle) for (const a of P.arrivi) if (a.spalle && Math.abs(a.t - t) < 1) t = a.t + 1;
   const spia = !extra && !spia_ && !T.capo && (primo && n === 1 || P.spie < 1 + n / 2 && Math.random() < .3) ? n === 1 ? 2.6 : 1.9 : 0; if (spia) P.spie++;
-  v.occupato = true; if (!v.fisso) { v.eta = CREPA - t; v.vita = 3 + t; } P.arrivi.push({ tipo, v, t, spalle, spia, vita: extra ? 0 : spia_?.vita || 0, extra: !!extra, piccolo: !!extra?.piccolo, polvere: 0 });
-  const p = K.orecchio(v.pos), voce = Math.min(1.5, .95 / T.alt); if (T.capo) suona('ruggito', p); else if (spia_ && !extra) suona('passetti', K.orecchio(spia_.pos), p); else if (Math.random() < .25 && n > 1) suona('risatina', p, voce); else suona(v.tipo === 'muro' || v.tipo === 'porta' ? 'bussa' : 'passetti', p);
+  v.occupato = true; if (!v.fisso) { if (v.tipo === 'tomba' && v.eta > CREPA) v.vita = Math.max(v.vita, 5 + t); else { v.eta = CREPA - t; v.vita = (v.tipo === 'tomba' ? 8 : 3) + t; } } P.arrivi.push({ tipo, v, t, spalle, spia, vita: extra ? 0 : spia_?.vita || 0, extra: !!extra, piccolo: !!extra?.piccolo, polvere: 0 });
+  const p = K.orecchio(v.pos), voce = Math.min(1.5, .95 / T.alt); if (T.capo) suona('ruggito', p); else if (spia_ && !extra) suona('passetti', K.orecchio(spia_.pos), p); else if (v.tipo === 'tomba') suona('lapide', p); else if (Math.random() < .25 && n > 1) suona('risatina', p, voce); else suona(v.tipo === 'muro' || v.tipo === 'porta' ? 'bussa' : 'passetti', p);
   annuncia('annuncio', { v, tipo, spalle, fra: t }); if (!extra) P.dopoSpia = null;
 }
 function nato(P, K, a) {

@@ -6,6 +6,7 @@ import { ORLO } from './varchi.js';
 const OCCHI = {
   greendemon: [[208, 222, 13, '#ffb400']], ghost: [[84, 56, 15, '#5fe0ff']], bat: [[187, 231, 13, '#ff5a1f']], crab: [[137, 62, 12, '#ffe14a']], skull: [[165, 42, 15, '#39e6ff', 1], [128, 138, 15, '#39e6ff', 1]],
   alien: [[158, 65, 13, '#a8ff2a']], cthulhu: [[183, 75, 12, '#ff7a1a']], demon: [[200, 222, 14, '#ffd21f']], cyclops: [[205, 165, 19, '#2fd0ff']], yellowdragon: [[69, 36, 11, '#ff3b2a']],
+  zombi: [[192, 192, 38, '#ffd21f']], zombina: [[192, 192, 38, '#b6ff3a']],
 };
 const fatte = {};
 // ridipinge l'immagine del modello: tinte piu' accese e iridi. Il canale alfa non e' trasparenza: dice quanto quel punto brilla di luce propria

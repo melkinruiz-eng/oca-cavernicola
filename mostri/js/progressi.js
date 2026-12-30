@@ -15,8 +15,8 @@ addEventListener('pagehide', salva); document.addEventListener('visibilitychange
 export const primaVolta = () => !dati.partite && !dati.punti;
 
 // --- missioni: si aprono in ordine. Chi perde tre volte la stessa va avanti lo stesso
-export const ORDINE = ['varchi', 'tesoro', 'buio', 'infinita'];
-export const aperta = id => { const i = ORDINE.indexOf(id); if (i <= 0 || dati.stelle[id]) return true; if (id === 'infinita' && dati.punti) return true; const p = ORDINE[i - 1]; return aperta(p) && (dati.stelle[p] > 0 || dati.perse[p] >= 3); };
+export const ORDINE = ['varchi', 'tesoro', 'buio', 'infinita', 'zombi']; // la notte degli zombie e' aperta a tutti da subito
+export const aperta = id => { const i = ORDINE.indexOf(id); if (i <= 0 || id === 'zombi' || dati.stelle[id]) return true; if (id === 'infinita' && dati.punti) return true; const p = ORDINE[i - 1]; return aperta(p) && (dati.stelle[p] > 0 || dati.perse[p] >= 3); };
 export const consigliata = () => ORDINE.find(id => aperta(id) && !dati.stelle[id]) || ORDINE.find(id => (dati.stelle[id] || 0) < 3) || 'infinita';
 export const stelleTotali = () => ORDINE.reduce((s, id) => s + (dati.stelle[id] || 0), 0);
 

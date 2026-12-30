@@ -37,7 +37,7 @@ function ondataLibera() {
 }
 let scelta = 'infinita'; // la missione in corso: varchi, tesoro, buio, infinita, sfida
 function comincia() {
-  viaMenu(); M.pulisci(); Mi.pulisci(); P = nuova(); Object.assign(P, { id: scelta, fase: 0, superate: 0, gioco: 0, monete: 0, forza: {}, pugno: 1, pugnoOgni: 1.6, moltiplica: 1, duri: 1, mis: ['varchi', 'tesoro', 'buio'].includes(scelta) ? Mi.MISSIONI[scelta] : null }); tempo.scala = 1; if (scelta !== 'duo') Pr.equipaggia(P); /* in due si parte pari */
+  viaMenu(); M.pulisci(); Mi.pulisci(); P = nuova(); Object.assign(P, { id: scelta, fase: 0, superate: 0, gioco: 0, monete: 0, forza: {}, pugno: 1, pugnoOgni: 1.6, moltiplica: 1, duri: 1, mis: ['varchi', 'tesoro', 'buio', 'zombi'].includes(scelta) ? Mi.MISSIONI[scelta] : null }); tempo.scala = 1; if (scelta !== 'duo') Pr.equipaggia(P); /* in due si parte pari */
   if (scelta === 'sfida') { P.sfida = { ...Mi.sfidaDi(Pr.oggi()) }; P.forza = {}; Object.assign(P, { vita: 100, max: 100, pugno: 1, pugnoOgni: 1.6, cari: 1, bombe: 1, armi: ['pistola'] }); /* armi uguali per tutti */ const r = P.sfida.regola; r.fa(P); P.duri = r.duri || 1; Pr.apriSfida(P); }
   for (const a of P.armi) P.colpi[a] = capienza(a); cambia(P.arma); annuncia('inizio', { P }); $('#schizzi').replaceChildren(); $('#buio').style.opacity = 0; if (scelta !== 'tesoro') Mi.buttaTesoro(); for (const v of varchi) { v.m.visible = !P.sfida; v.pronto = 0; v.occupato = false; } R.compile(scena, camera); /* lampadina e forziere pronti da subito, niente scatti a meta' partita */ avanti();
 }
@@ -52,6 +52,7 @@ function dirige(dt) { // vero quando l'ondata e' finita
 function addenta(m) { // il granchio non morde: ruba meta' dei colpi e scappa
   const c = P.colpi[P.arma]; if (m.tipo === 'crab' && c > 1 && !P.ricT) { const n = Math.ceil(c / 2); P.colpi[P.arma] -= n; M.fuggi(m, n, K.varchi); annuncia('rubato', { m, colpi: n }); avviso('Al ladro!', 'Fermalo prima che entri nel varco', 1.4); vibra(40); disegna(); return; } ferita(Math.round(m.T.danno * m.dm), m.T.tinta);
 }
+su('a-terra', () => { if (!P.visti.has('terra') && avviso('Non è finita!', 'Colpiscilo mentre è a terra o si rialza', 1.8)) P.visti.add('terra'); });
 su('sfonda', ({ v }) => suona('sfonda', orecchio(v.pos)));
 // --- sparare
 function ripresi(m) { P.colpi[P.arma] = capienza(P.arma); P.ricT = 0; punti(80); suona('restituisce'); avviso('Colpi ripresi!', 'Caricatore pieno', 1); annuncia('ripreso', { m }); }
@@ -65,7 +66,7 @@ function preso(h, A, quota = 1) {
   // cr: 0 corpo, 1 punto debole, 2 punto debole scoperto
   const cr = M.critico(m, dir, A.cono), spia = m.stato === 'spia', da = A.danno * P.danno * (P.forza[P.arma] || 1) * quota * M.MOLT[cr] * (spia ? 1.5 : 1); suona(cr > 1 ? 'critico' : 'colpito', orecchio(m.pos), cr); annuncia('colpito', { m, centro: cr > 0, critico: cr > 1, danno: da }); if (cr > 1) { W.schizza(m.pos, 0xffd21f, 8, 3, .02); punti(20); }
   if (spia && !m.beccato) { m.beccato = true; punti(100); suona('beccato'); avviso('Beccato!', '', .8, true); annuncia('beccato', { m }); }
-  if (M.colpisci(m, da, dir, A.cono ? .7 : .22)) morto(m);
+  if (M.colpisci(m, da, dir, A.cono ? .7 : .22, cr)) morto(m);
 }
 const punti = n => { P.punti += Math.round(n * P.moltiplica * (1 + Math.min(20, P.combo) * .1)); };
 function morto(m) { P.uccisi++; P.combo++; P.comboT = 4.5; punti(m.T.punti); suona('muore', orecchio(m.pos)); annuncia('morto', { m, P, ultimo: !P.coda.length && !M.vivi.some(q => q !== m && q.stato !== 'muore') }); if (m.bottino) ripresi(m); if (m.T.capo) { P.vita = Math.min(P.max, P.vita + 30); avviso(m.T.nome + ' sconfitto!', '+30 vita'); } }
@@ -166,7 +167,7 @@ function gioca(id) { scelta = id; accendi(); if (vaBene()) { suona('tasto'); par
 const provaSemplice = /[?&]prova(&|$)/.test(location.search);
 function parti() { permessiVisti = true; if (scelta === 'duo') { segna(); return; } if (provaSemplice && Pr.primaVolta()) { scelta = 'infinita'; segna(); return; } if (scelta === 'tesoro') { if (stato === 'fine' && Mi.ilTesoro()) comincia(); else segna(); } else if (Pr.primaVolta() || scelta === 'sfida' || stato === 'fine') comincia(); else segna(); }
 const ancorati = () => { const t = Mi.ilTesoro(); if (!t) return varchi; elenco.length = 0; elenco.push(...varchi, t); return elenco; }, elenco = [];
-async function avvia() {
+async function avvia() { $('#menu').classList.remove('chiusa'); /* chi arriva da un invito ha gia' toccato: niente velo quando torna al menu */
   if (!pronto) return; accendi(); suona('tasto'); const b = $('#gioca'); b.disabled = true; const m1 = chiediMovimento(); let mov = await m1, cam = await chiediTelecamera(video); if (!mov || !cam) { await permessoPagina(); if (!cam) cam = await chiediTelecamera(video); } b.disabled = false; navigator.wakeLock?.request('screen').catch(() => {}); misura(); const telefono = matchMedia('(pointer:coarse)').matches;
   if (!cam || (!mov && telefono)) { $('#manca h2').textContent = !cam ? 'Non vedo la telecamera' : 'Non sento i movimenti'; $('#manca p').textContent = window.claude ? 'Se sei nell\'app di Claude, telecamera e movimento qui sono bloccati: apri lo stesso link in Safari e tocca Consenti. Oppure prova la stanza finta: ti guardi intorno trascinando il dito.' : !cam ? 'Per vedere i mostri in casa tua serve il permesso della telecamera. Se l\'hai negato, ricarica la pagina e tocca Consenti. Senza, si gioca in una stanza finta.' : 'Serve il permesso di usare movimento e orientamento. Se l\'hai negato, chiudi del tutto il browser, riapri il gioco e tocca Consenti. Senza, ci si guarda intorno trascinando il dito.'; scheda('manca'); return; } parti();
 }

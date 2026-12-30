@@ -27,6 +27,7 @@ export function mettiSegno(d) { const a = d.t || d.pos; segno.position.copy(a); 
 export function varcoACaso(ang, tipo) {
   const x = Math.sin(ang), z = -Math.cos(ang), n = new THREE.Vector3(-x, 0, -z), r = 2.6 + Math.random() * 1.2;
   if (tipo === 'pavimento') return { tipo, pos: new THREE.Vector3(x * r, PAV, z * r), nor: new THREE.Vector3(0, 1, 0), rx: .62, ry: .62 };
+  if (tipo === 'tomba') { const q = 2.3 + Math.random() * 1.2; return { tipo, pos: new THREE.Vector3(x * q, PAV, z * q), nor: new THREE.Vector3(0, 1, 0), rx: .56, ry: .85 }; }
   if (tipo === 'soffitto') return { tipo, pos: new THREE.Vector3(x * r * .8, SOF, z * r * .8), nor: new THREE.Vector3(0, -1, 0), rx: .62, ry: .62 };
   return { tipo: 'muro', pos: new THREE.Vector3(x * (r + .8), -.35 + Math.random() * .7, z * (r + .8)), nor: n, rx: .66, ry: .66 };
 }

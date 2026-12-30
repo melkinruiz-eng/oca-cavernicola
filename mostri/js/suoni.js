@@ -32,7 +32,11 @@ const V = {
   muore: p => { const u = uscita(p, 1); nota(330, .4, { v: .5, f2: 60, tipo: 'sawtooth', q: 1400, u, trema: 22 }); soffio(.35, { v: .7, f: 900, f2: 160, u, tipo: 'lowpass' }); nota(784, .12, { v: .13, tipo: 'sine', w: .05 }); nota(1175, .2, { v: .13, tipo: 'sine', w: .12 }); },
   varco: p => { const u = uscita(p, 1.6); soffio(1.4, { v: .9, f: 180, f2: 900, Q: 3, u, a: .5 }); nota(55, 1.4, { v: .8, f2: 110, tipo: 'sawtooth', q: 400, u, trema: 9, a: .3 }); },
   verso: (p, k) => { const u = uscita(p, 1.2), r = .9 + Math.random() * .25; if (k === 'spettro') { nota(420 * r, 1.1, { v: .5, f2: 640 * r, tipo: 'sine', trema: 6, u, a: .25 }); return; } if (k === 'stridulo') { for (let i = 0; i < 3; i++) nota(1700 * r, .09, { v: .3, f2: 2600 * r, tipo: 'sawtooth', q: 4000, u, w: i * .11 }); return; }
+    if (k === 'zombi') { nota(118 * r, 1.25, { v: .9, f2: 84 * r, tipo: 'sawtooth', q: 620, trema: 5, u, a: .3 }); nota(236 * r, 1.1, { v: .28, f2: 150 * r, tipo: 'triangle', trema: 5, u, a: .35 }); soffio(1.1, { v: .3, f: 520, f2: 300, u, a: .3, Q: 4 }); return; }
     const b = k === 'gigante' ? 48 : 92; nota(b * r, .75, { v: 1, f2: b * r * .62, tipo: 'sawtooth', q: 900, trema: 27, u, a: .08 }); soffio(.7, { v: .4, f: 380, u, a: .08, Q: 2 }); },
+  // la lapide che gratta il pavimento salendo, e il tonfo di chi cade di schiena
+  lapide: p => { const u = uscita(p, 1.8); soffio(1, { v: 1, f: 240, f2: 420, u, a: .12, Q: 2 }); for (let i = 0; i < 9; i++) soffio(.07, { v: .7, f: 900 + Math.random() * 900, u, w: i * .105, Q: 4 }); nota(62, 1, { v: .8, f2: 88, tipo: 'sawtooth', q: 300, trema: 17, u, a: .1 }); nota(90, .22, { v: 1, f2: 40, tipo: 'sine', u, w: .95 }); },
+  tonfo: p => { const u = uscita(p, .8); nota(110, .22, { v: 1, f2: 42, tipo: 'sine', u, w: .22 }); soffio(.18, { v: .8, f: 500, f2: 160, tipo: 'lowpass', u, w: .22 }); nota(300, .3, { v: .5, f2: 120, tipo: 'sawtooth', q: 900, u }); },
   carica: p => { const u = uscita(p, .7); nota(140, .6, { v: .8, f2: 420, tipo: 'sawtooth', q: 1500, trema: 32, u, a: .2 }); },
   ronzio: (a, b) => { nota(155, a, { v: 1, tipo: 'square', q: 700, a: .008 }); nota(155, b, { v: 1, tipo: 'square', q: 700, a: .008, w: a + .045 }); },
   morso: () => { soffio(.2, { v: 1, f: 700, f2: 120, tipo: 'lowpass' }); nota(95, .35, { v: .9, f2: 36, tipo: 'square', q: 500 }); },

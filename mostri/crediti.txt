@@ -1,3 +1,4 @@
 Mostri: "Cute Animated Monsters" (agosto 2020) di Quaternius, CC0 - https://opengameart.org/content/textured-cute-monster-pack
+Zombie: "Ultimate Animated Character Pack" (novembre 2019) di Quaternius, CC0, ricolorati e con occhi, bocca e camminata nuovi - https://opengameart.org/content/animated-characters-pack
 Armi: "Ultimate Gun Pack" (luglio 2019) di Quaternius, CC0 - https://opengameart.org/content/low-poly-guns-pack
 three.js: licenza MIT (../lib/three/LICENSE)

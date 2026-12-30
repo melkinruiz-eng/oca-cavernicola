@@ -23,19 +23,21 @@ const porte = []; // aperte adesso: { v, pos, r, vita, max, mia, madre }
 let attese = [], fatti = 0, inTutto = 0;
 const RAGGIO = 1.22, ROSSO = new THREE.Color(0xff4a2e), VERDE = new THREE.Color(0xb6f000), BIANCO = new THREE.Color(0xffffff);
 function apri(P, o) {
-  const occupato = v => porte.some(p => p.v === v), libere = C.varchi().filter(v => !occupato(v) && Math.hypot(v.pos.x, v.pos.z) > 1.2 && Math.hypot(v.pos.x, v.pos.z) < 7); let v = !o.madre && libere.length ? caso(libere) : null, mia = false;
+  const occupato = v => porte.some(p => p.v === v), libere = C.varchi().filter(v => !occupato(v) && Math.hypot(v.pos.x, v.pos.z) > 1.2 && Math.hypot(v.pos.x, v.pos.z) < 7); let v = !o.madre && libere.length && !P.mis.tombe ? caso(libere) : null, mia = false;
   if (!v) { let a = 0, tenta = 0; const y = sguardo(); do { a = !fatti && !porte.length && P.fase === 1 ? y : o.madre ? y + (Math.random() - .5) : y + (Math.random() < .5 ? -1 : 1) * (.7 + Math.random() * 1.7); } while (++tenta < 12 && porte.some(p => Math.cos(Math.atan2(p.pos.x, -p.pos.z) - a) > .55));
-    const d = W.varcoACaso(a, o.madre || (!fatti && P.fase === 1) ? 'muro' : caso(['muro', 'muro', 'pavimento', 'soffitto'])), r = Math.hypot(d.pos.x, d.pos.z), k = Math.min(1, 3.5 / r) * (o.madre ? .95 : 1); d.pos.x *= k; d.pos.z *= k; const g = o.madre ? 2 : RAGGIO; d.rx *= g; d.ry *= g; if (o.madre) d.pos.y = -.15;
-    v = W.nuovoVarco(d); v.vita = 1e9; v.fisso = true; mia = true; }
-  v.eta = 0; v.pronto = 0; v.m.visible = true; const p = { v, mia, madre: o.madre, pos: v.pos, r: (v.rx + v.ry) / 2 * .86, vita: o.vita, max: o.vita, scossa: 0, sx: v.rx, sy: v.ry, prima: v.pz.uB.tinta.value.clone(), colore: '#ffffff' };
-  p.botta = da => { C.P().bucato = true; colpisciPorta(p, da); }; porte.push(p); bersagli.push(p); segnali.push(p); suona('varco', C.orecchio(v.pos)); annuncia('varco', { v }); if (o.madre) C.avviso('Il varco madre!', 'Chiudi questo e hai vinto', 2.6);
+    const T_ = P.mis.tombe, d = W.varcoACaso(a, T_ ? 'tomba' : o.madre || (!fatti && P.fase === 1) ? 'muro' : caso(['muro', 'muro', 'pavimento', 'soffitto'])), r = Math.hypot(d.pos.x, d.pos.z), k = Math.min(1, 3.5 / r) * (o.madre ? .95 : 1); d.pos.x *= k; d.pos.z *= k; const g = T_ ? o.madre ? 1.5 : 1 : o.madre ? 2 : RAGGIO; d.rx *= g; d.ry *= g; if (o.madre && !T_) d.pos.y = -.15;
+    v = W.nuovoVarco(d); if (T_) v.m.scale.z = g; v.vita = 1e9; v.fisso = true; mia = true; }
+  v.eta = 0; v.pronto = 0; v.m.visible = true; const p = { v, mia, madre: o.madre, pos: v.pos, r: (v.rx + v.ry) / 2 * .86, vita: o.vita, max: o.vita, scossa: 0, sx: v.rx, sy: v.ry, sz: v.m.scale.z, prima: v.pz.uB.tinta.value.clone(), colore: '#ffffff' };
+  if (v.tipo === 'tomba') { p.pos = new THREE.Vector3(); p.r = .72 * p.sz; alLapide(p); } // si mira alla lapide, non al buco per terra
+  p.botta = da => { C.P().bucato = true; colpisciPorta(p, da); }; porte.push(p); bersagli.push(p); segnali.push(p); suona('varco', C.orecchio(v.pos)); annuncia('varco', { v }); if (o.madre) C.avviso(...P.mis.detti.madre, 2.6);
 }
+const alLapide = p => { v1.set(0, .45, .3 * p.sz).applyQuaternion(p.v.m.quaternion); p.pos.copy(p.v.pos).add(v1); };
 function chiudiPorta(p) { togli(porte, p); togli(bersagli, p); togli(segnali, p); { const P = C.P(); if (P?.arrivi) P.arrivi = P.arrivi.filter(a => a.v !== p.v); p.v.occupato = false; } if (!p.v.m.parent) return; p.v.pz?.uB.tinta.value.copy(p.prima); p.v.m.scale.set(p.sx, p.sy, 1); if (p.mia) W.togliVarco(p.v); else p.v.m.visible = false; }
 const tinta = (p, q, luce) => { const u = p.v.pz?.uB.tinta; if (u) u.value.copy(ROSSO).lerp(VERDE, q).lerp(BIANCO, luce * .8); };
 function colpisciPorta(p, da) {
   if (p.vita <= 0) return; p.vita -= da; p.scossa = 1; W.schizza(p.pos, 0xb6f000, 4, 1.6, .025); const P = C.P(); if (p.vita > 0) return;
   W.schizza(p.pos, 0xb6f000, p.madre ? 90 : 36, p.madre ? 4 : 2.8, .05); suona('sigillo'); vibra([30, 30, 60]); C.punti(p.madre ? 1500 : 300); chiudiPorta(p); fatti++; annuncia('varco-chiuso', { P, v: p.v, madre: !!p.madre });
-  const resta = inTutto - fatti; if (resta) C.avviso('Varco chiuso!', resta === 1 ? 'Ne manca uno' : `Ne mancano ${resta}`, 1.4); else chiudiFase(P);
+  const resta = inTutto - fatti; if (resta) C.avviso(P.mis.detti.chiuso, resta === 1 ? P.mis.detti.uno : `Ne mancano ${resta}`, 1.4); else chiudiFase(P);
 }
 
 // ogni mostro sconfitto indebolisce il varco da cui e' uscito: anche chi si difende soltanto va avanti
@@ -80,8 +82,9 @@ const M3 = {
   varchi: { nome: 'Chiudi i varchi', breve: 'I mostri escono da buchi nei muri. Spara ai buchi finché si chiudono.', liv: [1, 2, 3], ritmo: [4, 4.2, 3.2], stelle: ['Chiudi tutti i varchi', 'Finisci con tre quarti di vita', 'Finisci in meno di 2 minuti'],
     sacchi: [['greendemon', 'greendemon', 'ghost'], ['greendemon', 'greendemon', 'ghost', 'bat', 'crab'], ['ghost', 'bat', 'bat', 'crab', 'skull', 'alien', 'demon']], titoli: [['Chiudi il varco!', 'Spara al buco verde e ai mostri che ne escono'], ['Si riaprono!', 'Tre varchi da chiudere'], ['Ultimo assalto', 'Tre varchi, poi il varco madre']],
     fase(P, f) { for (const v of C.varchi()) v.m.visible = false; attese = [[16, 16], [22, 22, 22], [30, 30, 30, 80]][f].map((vita, i) => ({ vita, madre: f === 2 && i === 3 })); fatti = 0; inTutto = attese.length; P.coda = ['greendemon', 'greendemon']; },
-    passo(P, dt) { const max = P.fase === 1 ? 1 : 2; if (!P.bucato && P.gioco > 7) { P.bucato = true; C.avviso('Spara anche al buco!', 'A forza di colpi si chiude', 2.6); } if (!P.chiusa && attese.length && porte.length < max && !(attese[0].madre && porte.length)) apri(P, attese.shift()); if (!P.chiusa && P.coda.length < 4) P.coda.push(caso(this.sacchi[P.fase - 1]));
-      for (const p of porte) { p.v.pronto = Math.max(0, (p.v.pronto || 0) - dt); p.scossa = Math.max(0, p.scossa - dt * 5); const q = p.vita / p.max, k = (.62 + .38 * q) * (1 + p.scossa * .07); p.v.m.scale.set(p.sx * k, p.sy * k, 1); tinta(p, q, p.scossa); } },
+    passo(P, dt) { const max = this.insieme[P.fase - 1]; if (!P.bucato && P.gioco > 7) { P.bucato = true; C.avviso(...this.detti.invito, 2.6); } if (!P.chiusa && attese.length && porte.length < max && !(attese[0].madre && porte.length)) apri(P, attese.shift()); if (!P.chiusa && P.coda.length < 4) P.coda.push(caso(this.sacchi[P.fase - 1]));
+      for (const p of porte) { p.v.pronto = Math.max(0, (p.v.pronto || 0) - dt); p.scossa = Math.max(0, p.scossa - dt * 5); const q = p.vita / p.max, k = (.62 + .38 * q) * (1 + p.scossa * .07); p.v.m.scale.set(p.sx * k, p.sy * k, p.sz * (p.v.tipo === 'tomba' ? .7 + .3 * q : 1)); if (p.v.tipo === 'tomba') { alLapide(p); if (p.scossa > .9) p.v.urto = 1; } tinta(p, q, p.scossa); } },
+    insieme: [1, 2, 2], detti: { madre: ['Il varco madre!', 'Chiudi questo e hai vinto'], chiuso: 'Varco chiuso!', uno: 'Ne manca uno', invito: ['Spara anche al buco!', 'A forza di colpi si chiude'] },
     ritmoOra: () => porte.some(p => p.madre) ? 2.1 : 0,
     dove() { let b = null; for (const p of porte) if (!b || (p.v.pronto || 0) + Math.random() * .3 < (b.v.pronto || 0)) b = p; return b?.v; },
     testo(P) { const p = porte[0]; return [porte.some(x => x.madre) ? 'Chiudi il varco madre' : `Chiudi i varchi: ${fatti} di ${inTutto}`, (fatti + (p ? 1 - Math.max(0, p.vita) / p.max : 0)) / inTutto]; },
@@ -95,7 +98,7 @@ const M3 = {
     testo: P => [`Tesoro al ${Math.ceil(tesoro.vita)}%, ladri: ${P.coda.length + M.vivi.filter(m => m.stato !== 'muore' && !m.T.piccolo).length}`, tesoro.vita / tesoro.max],
     quanteStelle: () => 1 + (tesoro.vita >= 50) + (tesoro.vita >= 95), mancava: P => { const n = P.coda.length + M.vivi.length; return P.fase < 3 ? `Eri alla fase ${P.fase} di 3.` : n > 1 ? `Restavano ${n < 7 ? 'solo ' : ''}${n} ladri${n < 7 ? '!' : '.'}` : 'Ne restava uno solo!'; }, vittoria: 'Tesoro salvo!', persa: 'Tesoro rubato!', consiglio: 'Mettiti tra il forziere e la porta: i ladri li vedi arrivare tutti.' },
   buio: { nome: 'Resisti al buio', breve: 'Qualcuno ha spento la luce. Resisti tre minuti con una torcia che si scarica.', liv: [2, 4, 5], ritmo: [4.4, 3.2, 2.6], stelle: ['Resisti fino all\'alba', 'Finisci con metà vita', 'Prendi 8 lampadine'],
-    sacchi: [['ghost', 'ghost', 'bat', 'greendemon'], ['ghost', 'bat', 'skull', 'crab'], ['skull', 'cthulhu', 'demon', 'crab', 'ghost']], titoli: [['Salta la corrente', 'Le lampadine ricaricano la torcia'], ['Ancora buio', 'Il radar vede quello che tu non vedi'], ['Manca poco all\'alba', 'Settanta secondi, poi torna la luce']],
+    sacchi: [['ghost', 'ghost', 'bat', 'greendemon'], ['ghost', 'bat', 'skull', 'crab', 'zombi'], ['skull', 'cthulhu', 'demon', 'crab', 'ghost', 'zombi']], titoli: [['Salta la corrente', 'Le lampadine ricaricano la torcia'], ['Ancora buio', 'Il radar vede quello che tu non vedi'], ['Manca poco all\'alba', 'Settanta secondi, poi torna la luce']],
     fase(P, f) { P.secondi = DURATE[f]; P.torcia = 1; torcia(1); prossima = f ? 5 : 9; P.coda = [caso(this.sacchi[f]), caso(this.sacchi[f])]; P.buio = true; suona('buio'); velo.style.opacity = 1; },
     passo(P, dt) { if (P.chiusa) return; P.secondi -= dt; P.torcia = Math.max(0, P.torcia - dt / 34); torcia(P.torcia); if (P.coda.length < 4) P.coda.push(caso(this.sacchi[P.fase - 1])); if (P.fase === 3 && P.secondi < 15 && !P.furia) { P.furia = true; C.avviso('Arrivano tutti!', 'Quindici secondi', 1.8); }
       if (lampada) { lampada.eta += dt; lampada.pos.y = lampada.y + Math.sin(lampada.eta * 2.2) * .07; if ((lampada.vita -= dt) <= 0) spegniLampada(); } else if ((prossima -= dt) <= 0) accendiLampada(P);
@@ -103,6 +106,13 @@ const M3 = {
     ritmoOra: P => P.furia ? 1.2 : 0, testo: P => [`La luce torna tra ${minuti(Math.ceil(P.secondi))}`, 1 - P.secondi / DURATE[P.fase - 1]], secondo: P => [`Torcia ${Math.round(P.torcia * 100)}%`, P.torcia],
     quanteStelle: P => 1 + (P.vita >= P.max / 2) + ((P.lampade || 0) >= 8), mancava: P => { const s = Math.ceil(P.secondi + DURATE.slice(P.fase).reduce((a, b) => a + b, 0)); return s < 60 ? `Mancavano solo ${s} secondi all'alba!` : `L'alba era tra ${minuti(s)}.`; }, vittoria: 'Buongiorno!', consiglio: 'Con le cuffie li senti arrivare: girati verso il rumore.' },
 };
+// le stesse regole dei varchi, ma con le tombe: spuntano dal pavimento e da li' escono gli zombie
+M3.zombi = { ...M3.varchi, tombe: true, nome: 'Zombie in salotto', breve: 'Dal pavimento spuntano le tombe e gli zombie escono da sottoterra. Spara alle lapidi per chiuderle.', liv: [2, 4, 5], ritmo: [3.4, 2.9, 2.2], insieme: [1, 2, 3], stelle: ['Chiudi tutte le tombe', 'Finisci con tre quarti di vita', 'Finisci in meno di 2 minuti e mezzo'],
+  sacchi: [['zombi', 'zombi', 'zombina'], ['zombi', 'zombina'], ['zombi', 'zombi', 'zombina', 'zombina', 'ghost', 'bat']], titoli: [['Si muove il pavimento!', 'Spara agli zombie e alla lapide'], ['Il cimitero si allarga', 'Tre tombe da chiudere'], ['La notte più lunga', 'Tre tombe, poi la tomba grande']],
+  detti: { madre: ['La tomba grande!', 'Chiudi questa e hai vinto'], chiuso: 'Tomba chiusa!', uno: 'Ne manca una', invito: ['Spara anche alla lapide!', 'A forza di colpi la tomba si chiude'] },
+  fase(P, f) { for (const v of C.varchi()) v.m.visible = false; attese = [[26, 26], [34, 34, 34], [42, 42, 42, 110]][f].map((vita, i) => ({ vita, madre: f === 2 && i === 3 })); fatti = 0; inTutto = attese.length; P.coda = ['zombi', 'zombina']; },
+  testo(P) { const p = porte[0]; return [porte.some(x => x.madre) ? 'Chiudi la tomba grande' : `Chiudi le tombe: ${fatti} di ${inTutto}`, (fatti + (p ? 1 - Math.max(0, p.vita) / p.max : 0)) / inTutto]; },
+  quanteStelle: P => 1 + (P.vita >= P.max * .75) + (P.gioco < 150), mancava: () => inTutto - fatti === 1 ? 'Mancava una sola tomba!' : `Mancavano ${inTutto - fatti} tombe.`, vittoria: 'Riposino in pace!', consiglio: 'Colpisci gli zombie alla testa: così non si rialzano.' };
 export const MISSIONI = { ...M3, infinita: { nome: 'Senza fine', breve: 'Ondate sempre più grosse, un gigante ogni cinque. Fin dove arrivi?', stelle: ['Supera l\'ondata 4', 'Supera l\'ondata 7', 'Supera l\'ondata 10'], consiglio: 'Il fucile a pompa si prende dall\'ondata 2: colpisce tutto il gruppo insieme.' } };
 export const SOGLIE = [4, 7, 10], stelleInfinita = superate => SOGLIE.filter(s => superate >= s).length;
 export const FASI = 3;

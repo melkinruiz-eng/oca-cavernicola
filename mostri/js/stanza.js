@@ -1,7 +1,7 @@
 // La stanza finta, per chi gioca senza telecamera: un salotto di sera, disegnato in pochi pezzi (muri, pavimento, soffitto, mobili, luci).
 import * as THREE from 'three';
 import { scena, tela, dado, PAV, SOF } from './scena.js';
-export const TINTE = { muro: 0x4b8f86, porta: 0x9a5f3a, pavimento: 0xa8703f, soffitto: 0x9fb0a4 }; // colore delle schegge quando non c'e' la telecamera
+export const TINTE = { muro: 0x4b8f86, porta: 0x9a5f3a, pavimento: 0xa8703f, tomba: 0xa8703f, soffitto: 0x9fb0a4 }; // colore delle schegge quando non c'e' la telecamera
 export const stanza = new THREE.Group(), CIELO = new THREE.Color(0x8a7f68); const L = 9, H = SOF - PAV, r = dado(41);
 // --- superfici
 const grana = (g, w, h, n, a) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${r() * a})`; g.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 2); } };
