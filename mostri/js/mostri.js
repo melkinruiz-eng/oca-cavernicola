@@ -62,7 +62,7 @@ export function nasce(tipo, dove, durezza = 1, opz = {}) {
   if (opz.spia) { m.p0 = v.pos.clone().addScaledVector(v.nor, v.tipo === 'pavimento' ? T.alt * .12 : v.tipo === 'soffitto' ? T.alt * .12 : -T.alt * .08); if (v.tipo === 'porta') { m.p0.y = PAV + Math.max(T.alt / 2, 1); LATO.set(-v.nor.z, 0, v.nor.x).multiplyScalar(Math.random() < .5 ? .3 : -.3); m.p0.add(LATO); m.da.add(LATO); m.in_.rotation.z = .3; } if (v.tipo === 'soffitto') m.in_.rotation.z = Math.PI; if (!v.fisso) v.vita = Math.max(v.vita, m.dura + 1.4); }
   m.pos.copy(m.da); scena.add(m.g); m.ombra.visible = !opz.spia; vivi.push(m); if (m.coperchio) alza(m, 1); return m;
 }
-export function via(m) { const i = vivi.indexOf(m); if (i >= 0) vivi.splice(i, 1); scena.remove(m.g); m.ombra.visible = false; m.g.scale.set(1, 1, 1); m.in_.position.set(0, 0, 0); m.in_.rotation.set(0, 0, 0); for (const x of m.mats) if (x.userData.buca) x.userData.buca.bC.value = -1e4; (riserva[m.tipo] ||= []).push(m); }
+export function via(m) { const i = vivi.indexOf(m); if (i >= 0) vivi.splice(i, 1); scena.remove(m.g); m.ombra.visible = m.punto.visible = m.icona.visible = false; m.g.scale.set(1, 1, 1); m.in_.position.set(0, 0, 0); m.in_.rotation.set(0, 0, 0); for (const x of m.mats) if (x.userData.buca) x.userData.buca.bC.value = -1e4; (riserva[m.tipo] ||= []).push(m); }
 // --- cosa capita quando lo si colpisce
 export const mirabile = m => !(m.stato === 'muore' || m.stato === 'svanito' || (m.stato === 'esce' && m.t < .8) || (m.stato === 'spia' && m.t < .2));
 export const para = m => !!m.coperchio && !m.aperta && m.stato !== 'spia' && m.stato !== 'muore';

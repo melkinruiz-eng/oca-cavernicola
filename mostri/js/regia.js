@@ -45,7 +45,7 @@ function nato(P, K, a) {
   const { v, tipo, spia } = a; v.occupato = false; if (!a.extra) { const i = P.coda.indexOf(tipo); if (i < 0) { if (!v.fisso) v.vita = Math.min(v.vita, .3); return; } P.coda.splice(i, 1); } P.nati++; const n = P.ondata, T = M.TIPI[tipo];
   const m = M.nasce(tipo, v, (a.extra ? 1 : 1 + Math.max(0, n - 4) * .09) * (P.duri || 1), { spia, piccolo: a.piccolo, vita: a.vita, vm: T.capo ? 1 : P.svelti, dm: P.grinta, divide: n > 1 }); if (a.vita) m.max = Math.max(m.max, a.vita);
   suona('varco', K.orecchio(v.pos)); annuncia('varco', { v }); annuncia('nasce', { m });
-  if (spia && !P.visti.has('spia')) { P.visti.add('spia'); K.avviso('Ti spia!', 'Colpiscilo prima che si nasconda', 2.2); } else if (T.dritto && !a.piccolo && !P.visti.has(tipo) && (n > 1 || tipo !== 'greendemon')) { P.visti.add(tipo); K.avviso(T.nome + (T.capo ? '!' : ''), T.dritto, 2.4); } else if (T.capo) K.avviso(T.nome + '!', '', 1.6);
+  if (spia && !P.visti.has('spia')) { if (K.avviso('Ti spia!', 'Colpiscilo prima che si nasconda', 2.2, true)) P.visti.add('spia'); } else if (T.dritto && !a.piccolo && !P.visti.has(tipo) && (n > 1 || tipo !== 'greendemon')) { if (K.avviso(T.nome + (T.capo ? '!' : ''), T.dritto, 2.4, !T.capo)) P.visti.add(tipo); } else if (T.capo) K.avviso(T.nome + '!', '', 1.6);
 }
 export function rientra(P, m, perche) { // e' tornato nel varco: ricompare da un'altra parte
   const i = P.arrivi.filter(a => !a.extra).length; P.coda.splice(i, 0, m.tipo); P.dopoSpia = { pos: m.pos.clone(), vita: m.vita }; if (P.resta <= 0) P.resta = 1; else P.resta++; P.attesa = Math.min(Math.max(P.attesa, .3), .5); annuncia('rientrato', { m, perche });
