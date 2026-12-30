@@ -86,16 +86,14 @@ OpenGameArt:
 - Female RPG Voice Starter Pack
 - Voice Clip Packs for Visual Novels and RPGs
 
-Ciuffo, la scimmia (Freesound, tutte CC0; il resto della sua voce sono le registrazioni di Grog rese più acute):
-- Monkey noise (imitation): https://freesound.org/s/588623/
-- Monkey noise (imitation) 2: https://freesound.org/s/588624/
-- Monkey noise (imitation) 3: https://freesound.org/s/588625/
-- Mutant Frog 2: https://freesound.org/s/417821/
-- Mutant Frog 1: https://freesound.org/s/417822/
-- Monkey Imitation 3: https://freesound.org/s/417823/
-- monkey scream.wav: https://freesound.org/s/219816/
-- a monkey: https://freesound.org/s/128473/
-- S40-14 Space monkey screams.wav: https://freesound.org/s/675802/
-- Chimpanzee noise sound: https://freesound.org/s/729293/
-- gritomono: https://freesound.org/s/392786/
-- Uh Oh.mp3: https://freesound.org/s/504654/
+Ciuffo, la scimmia (Freesound, tutte CC0):
+- S27-29 Chimpanzee whimper and scream: https://freesound.org/s/675431/
+- S27-24 Gibbon squeals: https://freesound.org/s/675432/
+- G12-21 Monkey Chattering: https://freesound.org/s/437953/
+- G12-23 Gibbons Hooting: https://freesound.org/s/437955/
+- chimpanzee2: https://freesound.org/s/400084/
+- chimpanzee: https://freesound.org/s/400085/
+- monkeys3: https://freesound.org/s/400086/
+- monkey2: https://freesound.org/s/400087/
+- monkey angry: https://freesound.org/s/833439/
+- monkey noises: https://freesound.org/s/674253/
