@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as W from './mondo.js';
 import * as M from './mostri.js';
+import * as Regia from './regia.js';
 import { sensori, chiediMovimento, chiediTelecamera, permessoPagina, risveglia, leggi, trascina, campo } from './sensori.js';
 import { ricorda, aggancia, assesta, trova } from './ancora.js';
 import { annuncia, tempo } from './eventi.js';
@@ -22,28 +23,34 @@ let avT = 0; const scheda = id => { if (id) { avT = 0; $('#avviso').style.opacit
 const avviso = (t, s = '', d = 1.8) => { const a = $('#avviso'); a.textContent = t; if (s) { const x = document.createElement('small'); x.textContent = s; a.append(x); } a.style.opacity = 1; avT = d; };
 // --- partita
 const nuova = () => ({ vita: 100, max: 100, punti: 0, ondata: 0, uccisi: 0, sparati: 0, presi: 0, combo: 0, comboT: 0, arma: 'pistola', armi: ['pistola'], colpi: { pistola: 12 }, ricT: 0, cadT: 0, danno: 1, cad: 1, cari: 1, ricVel: 1, bombe: 1, pugnoT: 0, rinculo: 0, coda: [], attesa: 0, buio: false, cuore: 0, male: 0, tempo: 0 });
-const ENTRA = [['greendemon', 1, 5], ['ghost', 1, 4], ['bat', 2, 4], ['crab', 3, 4], ['skull', 4, 4], ['alien', 5, 3], ['cthulhu', 6, 3], ['demon', 7, 3]]; // [chi, da quale ondata, quanto spesso]
 function ondata() {
-  P.ondata++; const n = P.ondata, sacco = []; for (const [k, da, q] of ENTRA) if (n >= da) for (let i = 0; i < q + (n === da ? 4 : 0); i++) sacco.push(k); P.coda = []; const quanti = Math.min(26, 4 + Math.round(n * 1.9)); for (let i = 0; i < quanti; i++) P.coda.push(caso(sacco));
-  const capo = n % 5 === 0; if (capo) { P.coda.length = Math.round(P.coda.length * .6); P.coda.splice(3, 0, n % 10 === 0 ? 'yellowdragon' : 'cyclops'); } P.tot = P.coda.length; P.buio = n % 3 === 0; P.attesa = 2.4; P.nati = 0; annuncia('ondata', { n, P }); stato = 'gioco'; classe('gioca'); scheda(''); $('#buio').style.opacity = 0;
+  P.ondata++; const n = P.ondata, capo = Regia.prepara(P); P.tot = P.coda.length; P.buio = n % 3 === 0; annuncia('ondata', { n, P }); stato = 'gioco'; classe('gioca'); scheda(''); $('#buio').style.opacity = 0;
   avviso(`Ondata ${n}`, capo ? 'Arriva un gigante!' : P.buio ? 'Qualcuno ha spento la luce…' : n === 1 ? sensori.vero ? 'Punta col telefono e tocca per sparare' : 'Trascina per guardarti intorno' : ''); suona('via'); if (P.buio) setTimeout(() => { if (P.buio && stato === 'gioco') { suona('buio'); $('#buio').style.opacity = 1; } }, 1400); disegna();
 }
-function comincia() { M.pulisci(); P = nuova(); tempo.scala = 1; annuncia('inizio', { P }); $('#schizzi').replaceChildren(); for (const v of varchi) v.m.visible = true; ondata(); }
-const DIFF = () => 1 + Math.max(0, P.ondata - 4) * .09;
-function fuori() { // il prossimo mostro: all'inizio davanti, poi da qualunque parte
-  const t = P.coda.shift(), T = M.TIPI[t]; camera.getWorldDirection(dir); const yaw = Math.atan2(dir.x, -dir.z), largo = Math.min(Math.PI, .5 + (P.ondata - 1) * .75 + P.nati * .28), ang = yaw + (Math.random() * 2 - 1) * largo; P.nati++;
-  const liberi = varchi.filter(v => !v.pronto && Math.hypot(v.pos.x, v.pos.z) > 1.2 && Math.hypot(v.pos.x, v.pos.z) < 7); let d = liberi.length && Math.random() < .7 && !T.capo ? caso(liberi) : null; if (!d) { const c = Math.random(); d = W.varcoACaso(ang, T.capo ? 'pavimento' : c < .34 ? 'pavimento' : c < .56 ? 'soffitto' : 'muro'); if (T.capo) { d.pos.multiplyScalar(3.4 / Math.hypot(d.pos.x, d.pos.z)); d.pos.y = W.PAV; } }
-  const m = M.nasce(t, d, DIFF()); suona('varco', orecchio(m.varco.pos)); annuncia('varco', { v: m.varco }); annuncia('nasce', { m }); if (T.capo) avviso(T.nome + '!', '', 1.6);
+function comincia() { M.pulisci(); P = nuova(); tempo.scala = 1; annuncia('inizio', { P }); $('#schizzi').replaceChildren(); for (const v of varchi) { v.m.visible = true; v.occupato = false; } ondata(); }
+// quello che serve alla regia per far arrivare i mostri (vedi regia.js)
+const K = { dir, get varchi() { return varchi; }, orecchio: p => orecchio(p), avviso: (...a) => avviso(...a) };
+function fuori() { camera.getWorldDirection(dir); P.attesa = 0; return Regia.passo(P, 0, K); } // fa partire subito il prossimo
+function dirige(dt) { // vero quando l'ondata e' finita
+  camera.getWorldDirection(dir); const h = mirato(ARMI[P.arma].cono || 0); $('#mira').classList.toggle('su', !!h); M.fissa(P.cadT > 0 || !h ? null : h.m, dt * tempo.scala); return Regia.passo(P, dt, K);
+}
+function addenta(m) { // il granchio non morde: ruba meta' dei colpi e scappa
+  const c = P.colpi[P.arma]; if (m.tipo === 'crab' && c > 1 && !P.ricT) { const n = Math.ceil(c / 2); P.colpi[P.arma] -= n; M.fuggi(m, n, varchi); annuncia('rubato', { m, colpi: n }); avviso('Al ladro!', 'Fermalo prima che entri nel varco', 1.4); navigator.vibrate?.(40); disegna(); return; } ferita(Math.round(m.T.danno * m.dm), m.T.tinta);
 }
 // --- sparare
-const tiro = m => { const p = m.pos, a = p.dot(dir); if (a < .1 || m.stato === 'muore' || (m.stato === 'esce' && m.t < .8)) return null; const d = Math.sqrt(Math.max(0, p.lengthSq() - a * a)); return { a, d, r: m.r * .95 + .03 * a }; };
+function ripresi(m) { P.colpi[P.arma] = capienza(P.arma); P.ricT = 0; punti(80); suona('restituisce'); avviso('Colpi ripresi!', 'Caricatore pieno', 1); annuncia('ripreso', { m }); }
+const tiro = m => { const p = m.pos, a = p.dot(dir); if (a < .1 || !M.mirabile(m)) return null; const d = Math.sqrt(Math.max(0, p.lengthSq() - a * a)); return { a, d, r: m.r * .95 + .03 * a }; };
 function mirato(cono = 0) { let b = null; for (const m of M.vivi) { const h = tiro(m); if (h && h.d < h.r + cono * h.a && (!b || h.a < b.a)) b = { ...h, m }; } for (const p of M.palle) { const q = p.g.position, a = q.dot(dir); if (a < .1) continue; const d = Math.sqrt(Math.max(0, q.lengthSq() - a * a)); if (d < .17 + .04 * a + cono * a && (!b || a < b.a)) b = { a, d, p }; } return b; }
 function preso(h, A, quota = 1) {
   if (h.p) { W.schizza(h.p.g.position, h.p.tinta, 8, 1.6, .025); M.toglipalla(h.p); suona('colpito', orecchio(tmp.copy(dir).multiplyScalar(h.a)), 1.5); punti(25); return; }
-  const m = h.m, centro = h.d < h.r * .35, da = A.danno * P.danno * quota * (centro ? 1.5 : 1); suona('colpito', orecchio(m.pos), centro ? 1 : 0); annuncia('colpito', { m, centro }); if (M.colpisci(m, da, dir, A.cono ? .7 : .22)) morto(m);
+  const m = h.m; if (M.para(m)) { M.parato(m); if (!P.visti.has('para')) { P.visti.add('para'); avviso('Para tutto!', 'Aspetta la bocca aperta o dagli un pugno', 1.8); } return; }
+  // cr: 0 corpo, 1 punto debole, 2 punto debole scoperto
+  const cr = M.critico(m, dir, A.cono), spia = m.stato === 'spia', da = A.danno * P.danno * quota * M.MOLT[cr] * (spia ? 1.5 : 1); suona(cr > 1 ? 'critico' : 'colpito', orecchio(m.pos), cr); annuncia('colpito', { m, centro: cr > 0, critico: cr > 1, danno: da }); if (cr > 1) { W.schizza(m.pos, 0xffd21f, 8, 3, .02); punti(20); }
+  if (spia && !m.beccato) { m.beccato = true; punti(100); suona('beccato'); avviso('Beccato!', '', .8); annuncia('beccato', { m }); }
+  if (M.colpisci(m, da, dir, A.cono ? .7 : .22)) morto(m);
 }
 const punti = n => { P.punti += Math.round(n * (1 + Math.min(20, P.combo) * .1)); };
-function morto(m) { P.uccisi++; P.combo++; P.comboT = 4.5; punti(m.T.punti); suona('muore', orecchio(m.pos)); annuncia('morto', { m, P, ultimo: !P.coda.length && !M.vivi.some(q => q !== m && q.stato !== 'muore') }); if (m.T.capo) { P.vita = Math.min(P.max, P.vita + 30); avviso(m.T.nome + ' sconfitto!', '+30 vita'); } }
+function morto(m) { P.uccisi++; P.combo++; P.comboT = 4.5; punti(m.T.punti); suona('muore', orecchio(m.pos)); annuncia('morto', { m, P, ultimo: !P.coda.length && !M.vivi.some(q => q !== m && q.stato !== 'muore') }); if (m.bottino) ripresi(m); if (m.T.capo) { P.vita = Math.min(P.max, P.vita + 30); avviso(m.T.nome + ' sconfitto!', '+30 vita'); } }
 function spara() {
   const A = ARMI[P.arma]; if (P.cadT > 0 || P.ricT > 0) return; if (P.colpi[P.arma] <= 0) { suona('vuoto'); ricarica(); P.cadT = .25; return; }
   P.colpi[P.arma]--; P.cadT = A.cad / P.cad; P.sparati++; P.rinculo = 1; annuncia('sparo', { arma: P.arma }); suona(P.arma); camera.getWorldDirection(dir); navigator.vibrate?.(A.cono ? 45 : 18);
@@ -101,8 +108,8 @@ function giro(t) {
   if (P && ['gioco', 'premio', 'fine'].includes(stato)) {
     P.tempo += dt; for (const k of ['cadT', 'pugnoT']) P[k] = Math.max(0, P[k] - dt); if (P.ricT > 0 && (P.ricT -= dt) <= 0) { P.ricT = 0; P.colpi[P.arma] = capienza(P.arma); disegna(); } if (P.comboT > 0 && (P.comboT -= dt) <= 0) { P.combo = 0; disegna(); } P.male = Math.max(0, P.male - dt * 1.7); $('#male').style.opacity = Math.max(P.male, P.vita < P.max * .3 && stato === 'gioco' ? .35 + .2 * Math.sin(P.tempo * 6) : 0);
     for (const v of varchi) if (v.pronto) v.pronto = Math.max(0, v.pronto - dt);
-    if (stato === 'gioco') { if (tasto) spara(); if (P.vita < P.max * .3 && (P.cuore -= dt) <= 0) { P.cuore = .9; suona('cuore'); } const vivi = M.vivi.filter(m => m.stato !== 'muore').length; P.attesa -= dt; if (P.coda.length && (P.attesa <= 0 || (!vivi && P.nati && P.attesa < 1.6)) && vivi < Math.min(7, 2 + Math.ceil(P.ondata / 2))) { fuori(); P.attesa = Math.max(.7, 2.7 - P.ondata * .17); } else if (!P.coda.length && !M.vivi.length && duo.finita()) vinta(); $('#mira').classList.toggle('su', !!(camera.getWorldDirection(dir), mirato(ARMI[P.arma].cono || 0))); }
-    if (stato !== 'premio') M.passo((stato === 'fine' ? dt * .35 : dt) * tempo.scala, { orecchio, morde: m => ferita(m.T.danno, m.T.tinta), palla: p => { suona('colpito', null, 0); ferita(p.danno, p.tinta); } }); if (stato === 'gioco') { radar(); if ((P.hudT = (P.hudT || 0) - dt) <= 0) { P.hudT = .2; disegna(); } }
+    if (stato === 'gioco') { if (tasto) spara(); if (P.vita < P.max * .3 && (P.cuore -= dt) <= 0) { P.cuore = .9; suona('cuore'); } if (dirige(dt) && duo.finita()) vinta(); }
+    if (stato !== 'premio') M.passo((stato === 'fine' ? dt * .35 : dt) * tempo.scala, { orecchio, morde: addenta, rientra: (m, perche) => { if (stato === 'gioco') Regia.rientra(P, m, perche); }, evoca: m => { if (stato === 'gioco') { avviso(m.atto > 2 ? 'È furioso!' : 'Si arrabbia!', 'Chiama aiuto', 1.4); Regia.evoca(P, K, m); } }, palla: p => { suona('colpito', null, 0); ferita(p.danno, p.tinta); } }); if (stato === 'gioco') { radar(); if ((P.hudT = (P.hudT || 0) - dt) <= 0) { P.hudT = .2; disegna(); } }
   }
   if (stato !== 'pausa') { W.passo(dt * tempo.scala); luce(dt); } musica(P?.ondata || 1, stato === 'gioco');
   R.clear(); R.render(scena, camera);
@@ -129,4 +136,4 @@ const duo = prepara({ get P() { return P; }, get stato() { return stato; }, set 
 try { await Promise.all([M.carica('mod/', k => { $('#gioca').textContent = `Preparo i mostri… ${Math.round(k * 100)}%`; }), ...Object.keys(ARMI).map(async n => { const g = (await M.modello(`mod/${n}.json`)).scene, b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), x = new THREE.Group(), y = new THREE.Group(); g.traverse(o => { if (o.isMesh) o.material = new THREE.MeshLambertMaterial({ color: o.material.color }); }); /* i materiali originali arrivano trasparenti */ g.position.sub(c); x.add(g); x.scale.setScalar(ARMI[n].lunga / Math.max(s.x, s.z)); x.rotation.y = Math.PI / 2; y.add(x); y.position.z = -ARMI[n].lunga * .25; y.visible = n === 'pistola'; braccio.add(y); modelli[n] = y; })]);
   vampa.position.set(0, .045, -.36); pronto = true; $('#gioca').disabled = false; $('#gioca').textContent = 'Gioca'; menu(); requestAnimationFrame(giro);
 } catch (e) { console.error(e); $('#gioca').textContent = 'Non riesco a caricare: ricarica la pagina'; }
-if (location.search.includes('prova')) window.G = { varchi, trova, mani, camMani, braccio, modelli, M, W, sensori, camera, ARMI, get P() { return P; }, get stato() { return stato; }, fuori, vinta, cambia, THREE, R };
+if (location.search.includes('prova')) window.G = { Regia, preso, addenta, varchi, trova, mani, camMani, braccio, modelli, M, W, sensori, camera, ARMI, get P() { return P; }, get stato() { return stato; }, fuori, vinta, cambia, THREE, R };

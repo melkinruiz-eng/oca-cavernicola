@@ -11,6 +11,8 @@ export const zitto = si => { muto = si; if (M) M.gain.setTargetAtTime(si ? 0 : .
 export const eMuto = () => muto;
 // p = posizione rispetto alla testa di chi gioca (destra, alto, dietro)
 const uscita = (p, dopo = 3) => { if (!p) return M; const n = A.createPanner(); n.panningModel = 'HRTF'; n.distanceModel = 'inverse'; n.refDistance = 1.6; n.rolloffFactor = .7; if (n.positionX) { n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; } else n.setPosition(p.x, p.y, p.z); n.connect(M); setTimeout(() => n.disconnect(), dopo * 1000 + 500); return n; };
+// lo stesso punto girato di un angolo intorno alla testa, oppure a meta' strada (k) verso il punto q
+const attorno = (p, a, k = 0, q = p) => { const x = p.x + (q.x - p.x) * k, z = p.z + (q.z - p.z) * k, l = Math.hypot(x, z) || 1, r = Math.max(1.2, l) / l, c = Math.cos(a), s = Math.sin(a); return { x: (x * c - z * s) * r, y: p.y + (q.y - p.y) * k, z: (x * s + z * c) * r }; };
 function nota(f, d, { tipo = 'triangle', v = .25, f2 = 0, w = 0, a = .004, u = M, trema = 0, q = 0 } = {}) {
   const t = A.currentTime + w, o = A.createOscillator(), g = A.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + d);
@@ -40,6 +42,21 @@ const V = {
   // gioco in due
   spedito: () => { soffio(.35, { v: .5, f: 500, f2: 3200, a: .05 }); nota(520, .3, { v: .22, f2: 1400, tipo: 'sine' }); }, arrivato: () => { nota(900, .3, { v: .4, f2: 180, tipo: 'sawtooth', q: 1800, trema: 14 }); soffio(.25, { v: .6, f: 700, f2: 200, tipo: 'lowpass', w: .22 }); },
   bolla: () => { nota(500, .09, { v: .3, f2: 1500, tipo: 'sine' }); soffio(.05, { v: .25, f: 2600, w: .06 }); }, salvo: () => [523, 659, 880, 1047, 1319].forEach((f, i) => nota(f, .3, { v: .22, w: i * .07 })),
+  // --- la regia dei mostri: annunci, dispetti, punti deboli.
+  bussa: p => { const u = uscita(p, 1.4); [0, .17, .34, .72].forEach((w, i) => { nota(i === 3 ? 125 : 165, .11, { v: 1, f2: 70, tipo: 'sine', u, w }); soffio(.05, { v: .7, f: 900, u, w, Q: 2 }); }); },
+  risatina: (p, k = 1) => { const u = uscita(p, 1.4), r = k * (.92 + Math.random() * .16); for (let i = 0; i < 6; i++) nota((720 - i * 45) * r, .1, { v: .55, f2: (520 - i * 45) * r, tipo: 'triangle', u, w: i * .125 }); },
+  passetti: (p, q) => { for (let i = 0; i < 7; i++) { const u = uscita(q ? attorno(p, 0, i / 6, q) : attorno(p, (i - 3) * .09), 1.6), w = i * .13; nota(i % 2 ? 210 : 260, .06, { v: .8, f2: 95, tipo: 'sine', u, w }); soffio(.035, { v: .55, f: i % 2 ? 1500 : 2100, u, w }); } },
+  spalle: p => { const u = uscita(p, .8); nota(500, .16, { v: .7, f2: 760, tipo: 'square', q: 2200, u }); nota(500, .22, { v: .7, f2: 900, tipo: 'square', q: 2400, u, w: .2 }); },
+  beccato: () => [660, 880, 1320].forEach((f, i) => nota(f, .16, { v: .22, tipo: 'square', q: 3000, w: i * .06 })),
+  critico: p => { const u = uscita(p, .6); nota(980, .2, { v: .5, f2: 1960, tipo: 'sine', u }); nota(1470, .25, { v: .3, tipo: 'triangle', w: .05 }); soffio(.12, { v: .5, f: 1200, u }); },
+  parata: p => { const u = uscita(p, .8); [820, 1230, 2090, 3010].forEach((f, i) => nota(f * (.97 + Math.random() * .06), .5 - i * .08, { v: .34 - i * .05, tipo: 'sine', u })); soffio(.05, { v: .7, f: 5000, u }); },
+  apre: p => { const u = uscita(p, 1.2); nota(150, .8, { v: .9, f2: 260, tipo: 'sawtooth', q: 1300, trema: 18, u, a: .12 }); }, soffiata: p => { const u = uscita(p, 1); soffio(.65, { v: .7, f: 300, f2: 1300, u, a: .5, Q: 3 }); nota(180, .65, { v: .4, f2: 420, tipo: 'sine', u, a: .4 }); },
+  stordito: p => { const u = uscita(p, 1.6); for (let i = 0; i < 6; i++) nota(1500 + 420 * (i % 2), .12, { v: .3, f2: 1900 + 300 * (i % 2), tipo: 'sine', u, w: i * .16 }); },
+  ruba: p => { const u = uscita(p, 1.2); for (let i = 0; i < 4; i++) { nota(1900 + i * 210, .06, { v: .35, tipo: 'square', q: 4000, u, w: i * .07 }); } for (let i = 0; i < 4; i++) nota(560 - i * 40, .1, { v: .5, f2: 400, tipo: 'triangle', u, w: .36 + i * .12 }); },
+  restituisce: () => [523, 784, 1047, 1568].forEach((f, i) => { nota(f, .12, { v: .2, tipo: 'triangle', w: i * .05 }); soffio(.03, { v: .2, f: 3000, w: i * .05 }); }),
+  sparisce: p => { const u = uscita(p, .8); nota(380, .5, { v: .45, f2: 1500, tipo: 'sine', trema: 11, u }); soffio(.45, { v: .4, f: 700, f2: 4000, u }); }, riappare: p => { const u = uscita(p, .8); nota(1300, .4, { v: .45, f2: 420, tipo: 'sine', trema: 11, u }); },
+  finta: p => { const u = uscita(p, .5); soffio(.35, { v: .9, f: 500, f2: 2200, u, a: .1 }); }, sdoppia: p => { const u = uscita(p, .6); nota(300, .1, { v: .7, f2: 900, tipo: 'sine', u }); nota(380, .12, { v: .7, f2: 1200, tipo: 'sine', u, w: .1 }); },
+  ruggito: p => { const u = uscita(p, 2); nota(70, 1.4, { v: 1, f2: 42, tipo: 'sawtooth', q: 1100, trema: 23, u, a: .15 }); nota(105, 1.3, { v: .7, f2: 60, tipo: 'square', q: 700, trema: 17, u, a: .2 }); soffio(1.3, { v: .7, f: 500, f2: 250, u, a: .15, Q: 2 }); },
 };
 export const suona = (n, ...a) => { if (!A || muto || A.state !== 'running') return; V[n](...a); };
 // musica: un basso che incalza man mano che le ondate crescono
