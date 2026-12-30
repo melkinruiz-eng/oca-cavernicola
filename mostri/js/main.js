@@ -1,3 +1,4 @@
+import { vibra, botta as dolore } from './vibra.js';
 import * as THREE from 'three';
 import * as W from './mondo.js';
 import * as M from './mostri.js';
@@ -9,7 +10,7 @@ import { prepara } from './duo.js';
 import * as E from './effetti.js';
 import { mani, camMani, braccio, modelli, canna as dallaCanna, passo as passoArma } from './arma.js';
 import { daiVideo } from './varchi.js';
-import { accendi, suona, musica, zitto, eMuto } from './suoni.js';
+import { accendi, suona, musica, tema, zitto, eMuto } from './suoni.js';
 import * as Mi from './missioni.js';
 import * as Pr from './progressi.js';
 import * as Sc from './schermate.js';
@@ -49,7 +50,7 @@ function dirige(dt) { // vero quando l'ondata e' finita
   camera.getWorldDirection(dir); const h = mirato(ARMI[P.arma].cono || 0); $('#mira').classList.toggle('su', !!h); M.fissa(P.cadT > 0 || !h ? null : h.m, dt * tempo.scala); return Regia.passo(P, dt, K);
 }
 function addenta(m) { // il granchio non morde: ruba meta' dei colpi e scappa
-  const c = P.colpi[P.arma]; if (m.tipo === 'crab' && c > 1 && !P.ricT) { const n = Math.ceil(c / 2); P.colpi[P.arma] -= n; M.fuggi(m, n, K.varchi); annuncia('rubato', { m, colpi: n }); avviso('Al ladro!', 'Fermalo prima che entri nel varco', 1.4); navigator.vibrate?.(40); disegna(); return; } ferita(Math.round(m.T.danno * m.dm), m.T.tinta);
+  const c = P.colpi[P.arma]; if (m.tipo === 'crab' && c > 1 && !P.ricT) { const n = Math.ceil(c / 2); P.colpi[P.arma] -= n; M.fuggi(m, n, K.varchi); annuncia('rubato', { m, colpi: n }); avviso('Al ladro!', 'Fermalo prima che entri nel varco', 1.4); vibra(40); disegna(); return; } ferita(Math.round(m.T.danno * m.dm), m.T.tinta);
 }
 su('sfonda', ({ v }) => suona('sfonda', orecchio(v.pos)));
 // --- sparare
@@ -70,7 +71,7 @@ const punti = n => { P.punti += Math.round(n * P.moltiplica * (1 + Math.min(20, 
 function morto(m) { P.uccisi++; P.combo++; P.comboT = 4.5; punti(m.T.punti); suona('muore', orecchio(m.pos)); annuncia('morto', { m, P, ultimo: !P.coda.length && !M.vivi.some(q => q !== m && q.stato !== 'muore') }); if (m.bottino) ripresi(m); if (m.T.capo) { P.vita = Math.min(P.max, P.vita + 30); avviso(m.T.nome + ' sconfitto!', '+30 vita'); } }
 function spara() {
   const A = ARMI[P.arma]; if (P.cadT > 0 || P.ricT > 0) return; if (P.colpi[P.arma] <= 0) { suona('vuoto'); ricarica(); P.cadT = .25; return; }
-  P.colpi[P.arma]--; P.cadT = A.cad / P.cad; P.sparati++; P.rinculo = 1; annuncia('sparo', { arma: P.arma }); suona(P.arma); camera.getWorldDirection(dir); navigator.vibrate?.(A.cono ? 45 : 18);
+  P.colpi[P.arma]--; P.cadT = A.cad / P.cad; P.sparati++; P.rinculo = 1; annuncia('sparo', { arma: P.arma }); suona(P.arma); camera.getWorldDirection(dir); vibra(A.cono ? 45 : 18);
   const canna = dallaCanna(camera, tmp).clone(); W.lampo.position.copy(canna); W.lampo.intensity = 9;
   if (A.cono) { let n = 0; for (const m of [...M.vivi]) { const h = tiro(m); if (h && h.d < h.r + A.cono * h.a) { n++; preso({ ...h, m }, A, Math.max(.35, Math.min(1, 1.9 / h.a))); } } for (const p of [...M.palle]) { const q = p.g.position; if (q.angleTo(dir) < .2) preso({ p, a: q.length(), d: 0 }, A); } const o = !n && mirato(A.cono); if (o?.o) { n++; preso(o, A, Math.max(.35, Math.min(1, 1.9 / o.a))); } if (n) { P.presi++; botta(); } for (let i = 0; i < 6; i++) { const d = dir.clone().add(tmp.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(A.cono * 1.6)).normalize(); W.scia(canna, n ? d.multiplyScalar(3) : W.crepa(d)); } }
   else { const h = mirato(); if (h) { P.presi++; W.scia(canna, dir.clone().multiplyScalar(h.a)); preso(h, A); botta(); } else W.scia(canna, W.crepa(dir)); }
@@ -81,7 +82,7 @@ const capienza = a => Math.round(ARMI[a].colpi * P.cari); function ricarica() { 
 function cambia(a) { P.arma = a; P.ricT = 0; P.cadT = .25; suona('tasto'); disegna(); }
 function pugno() { if (P.pugnoT > 0) return; P.pugnoT = P.pugnoOgni; P.colpo = 1; suona('pugno'); camera.getWorldDirection(dir); let n = 0; for (const m of [...M.vivi]) { if (m.stato === 'esce' || m.stato === 'muore') continue; if (Math.hypot(m.pos.x, m.pos.z) < 2.1 && tmp.copy(m.pos).setY(0).normalize().dot(tmp2.copy(dir).setY(0).normalize()) > .35) { n++; if (M.colpisci(m, P.pugno * P.danno, dir, 1.6)) morto(m); } } if (n) { botta(); punti(20 * n); } disegna(); }
 function bomba() { if (P.bombe <= 0) return; P.bombe--; suona('bomba'); annuncia('bomba', { P }); $('#male').style.boxShadow = 'inset 0 0 300px 200px #fff'; P.male = 1; for (const p of [...M.palle]) M.toglipalla(p); for (const m of [...M.vivi]) if (m.stato !== 'muore' && M.colpisci(m, 8 * P.danno, dir, 1.5)) morto(m); for (const o of [...Mi.bersagli]) if (o.max) o.botta(8 * P.danno); disegna(); }
-function ferita(n, tinta) { if (stato !== 'gioco') return; P.vita -= n; P.combo = 0; annuncia('ferita', { danno: n, P }); P.male = 1; $('#male').style.boxShadow = ''; suona('morso'); navigator.vibrate?.([60, 40, 90]); macchia(tinta); if (P.vita <= 0) { P.vita = 0; if (!duo.caduta()) perso(); } disegna(); }
+function ferita(n, tinta) { if (stato !== 'gioco') return; P.vita -= n; P.combo = 0; annuncia('ferita', { danno: n, P }); P.male = 1; $('#male').style.boxShadow = ''; suona('morso'); dolore(n); macchia(tinta); if (P.vita <= 0) { P.vita = 0; if (!duo.caduta()) perso(); } disegna(); }
 function macchia(tinta) { const c = '#' + new THREE.Color(tinta).getHexString(), box = $('#schizzi'); for (let i = 0; i < 5; i++) { const e = document.createElement('i'), s = 26 + Math.random() * 70, bx = Math.random() < .5; /* solo ai bordi: in mezzo serve vedere */ e.style.cssText = `left:${bx ? Math.random() < .5 ? -4 : 86 : Math.random() * 90}%;top:${bx ? 10 + Math.random() * 60 : Math.random() < .5 ? -3 : 84}%;width:${s}px;height:${s * (.8 + Math.random() * .5)}px;background:${c};opacity:.65`; box.append(e); setTimeout(() => { e.style.opacity = 0; e.style.transform = 'translateY(90px) scaleY(1.7)'; }, 350); setTimeout(() => e.remove(), 3100); } }
 // --- premi tra un'ondata e l'altra
 const PREMI = [
@@ -180,8 +181,12 @@ let ditoSpara = -1; const premi = (id, f) => $(id).addEventListener('pointerdown
 premi('#spara', () => { tasto = true; spara(); }); $('#spara').addEventListener('pointerdown', e => { ditoSpara = e.pointerId; }); premi('#ricarica', ricarica); premi('#pugno', pugno); premi('#bomba', bomba); premi('#cambia', () => cambia(P.armi[(P.armi.indexOf(P.arma) + 1) % P.armi.length]));
 tela.addEventListener('pointerdown', e => { if (stato === 'gioco' && (sensori.vero || document.pointerLockElement)) { tasto = true; ditoSpara = e.pointerId; spara(); } }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === ditoSpara) tasto = false; });
 addEventListener('keydown', e => { if (stato !== 'gioco' || e.repeat) return; if (e.code === 'Space') { tasto = true; e.preventDefault(); } if (e.key === 'r') ricarica(); if (e.key === 'f') pugno(); if (e.key === 'b') bomba(); if (e.key === 'q') cambia(P.armi[(P.armi.indexOf(P.arma) + 1) % P.armi.length]); }); addEventListener('keyup', () => { tasto = false; });
-const ferma = () => { if (stato !== 'gioco') return; stato = 'pausa'; tasto = false; $('#pausaOb').textContent = (P.sfida ? P.sfida.regola.nome + '. ' : '') + $('#ob1').textContent; scheda('pausa'); }; $('#fermo').onclick = ferma; $('#riprendi').onclick = async () => { const b = $('#riprendi'); accendi(); b.disabled = true; const attesa = setTimeout(() => { b.textContent = 'Riaccendo la telecamera…'; }, 300), viva = await risveglia(video).catch(() => false); clearTimeout(attesa); b.disabled = false; b.textContent = 'Riprendi'; if (!viva) { sensori.video = false; permessiVisti = false; avviso('Telecamera spenta', 'Si continua nella stanza finta. Dal menu la richiedo', 3.4); } if (stato !== 'pausa') return; stato = 'gioco'; scheda(''); }; $('#audio').onclick = () => { zitto(!eMuto()); $('#audio').textContent = eMuto() ? 'Rimetti l\'audio' : 'Togli l\'audio'; }; $('#passi').onclick = () => { sensori.conta = !sensori.conta; $('#passi').textContent = sensori.conta ? 'Gioco stando fermo' : 'Cammino per le stanze'; }; $('#abbandona').onclick = () => { $('#buio').style.opacity = 0; $('#male').style.opacity = 0; if (P.id === 'infinita') Pr.chiudi(P, { id: P.id, vinta: false, stelle: Mi.stelleInfinita(P.superate) }); else Pr.salva(); P = null; menu(); };
+const ferma = () => { if (stato !== 'gioco') return; stato = 'pausa'; tasto = false; $('#pausaOb').textContent = (P.sfida ? P.sfida.regola.nome + '. ' : '') + $('#ob1').textContent; scheda('pausa'); }; $('#fermo').onclick = ferma; $('#riprendi').onclick = async () => { const b = $('#riprendi'); accendi(); b.disabled = true; const attesa = setTimeout(() => { b.textContent = 'Riaccendo la telecamera…'; }, 300), viva = await risveglia(video).catch(() => false); clearTimeout(attesa); b.disabled = false; b.textContent = 'Riprendi'; if (!viva) { sensori.video = false; permessiVisti = false; avviso('Telecamera spenta', 'Si continua nella stanza finta. Dal menu la richiedo', 3.4); } if (stato !== 'pausa') return; stato = 'gioco'; scheda(''); }; const audio = () => { $('#audio').textContent = eMuto() ? 'Rimetti l\'audio' : 'Togli l\'audio'; $('#nota').classList.toggle('muta', eMuto()); $('#nota').ariaLabel = $('#audio').textContent; }; audio(); $('#audio').onclick = $('#nota').onclick = () => { zitto(!eMuto()); accendi(); audio(); }; $('#passi').onclick = () => { sensori.conta = !sensori.conta; $('#passi').textContent = sensori.conta ? 'Gioco stando fermo' : 'Cammino per le stanze'; }; $('#abbandona').onclick = () => { $('#buio').style.opacity = 0; $('#male').style.opacity = 0; if (P.id === 'infinita') Pr.chiudi(P, { id: P.id, vinta: false, stelle: Mi.stelleInfinita(P.superate) }); else Pr.salva(); P = null; menu(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) ferma(); else { risveglia(video); navigator.wakeLock?.request('screen').catch(() => {}); } }); for (const n of ['gesturestart', 'contextmenu', 'dblclick']) addEventListener(n, e => e.preventDefault()); trascina(tela);
+// la copertina: il telefono lascia partire la musica solo dopo un tocco, quindi si entra toccando lo schermo
+if (!/[?&]prova/.test(location.search)) $('#menu').classList.add('chiusa');
+$('#entra').onclick = () => { accendi(); setTimeout(() => suona('risatina', null, .8), 120); $('#menu').classList.remove('chiusa'); };
+setInterval(() => tema((stato === 'menu' || stato === 'carica') && !document.hidden), 100);
 // --- gioco in due: da solo questi agganci non fanno niente
 const duo = prepara({ get P() { return P; }, get stato() { return stato; }, set stato(s) { stato = s; tasto = false; }, scheda, avviso, avvia: () => { scelta = 'duo'; return avvia(); }, comincia: () => { scelta = document.body.dataset.duo ? 'duo' : 'infinita'; comincia(); }, ondata, morto, disegna, casa: () => { P = null; menu(); }, M, camera, ARMI });
 // --- caricamento

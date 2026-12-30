@@ -2,6 +2,7 @@
 // I due telefoni NON conoscono la stessa mappa della casa: ognuno ha i suoi mostri. In comune ci sono punti, cuori, ondate, vita dei giganti e dispetti.
 // Ogni telefono manda di continuo tutto il suo stato in un solo messaggio, con contatori che crescono soltanto: se un messaggio si perde
 // o il collegamento cade, il messaggio dopo rimette a posto le cose senza doppioni.
+import { vibra } from './vibra.js';
 import * as THREE from 'three';
 import { su, annuncia } from './eventi.js';
 import { suona } from './suoni.js';
@@ -212,7 +213,7 @@ export function prepara(gancio) {
   addEventListener('click', e => { if (S && S.fase === 'sala' && G.stato === 'porte' && e.target.closest?.('#inizia')) { e.stopPropagation(); e.preventDefault(); pronto(); } }, true);
   $('#duoOltre').onclick = () => { if (!S) return; if (S.fase === 'partita') { S.salta = true; return; } esci(); G.comincia(); };
   $('#duoAncora').onclick = () => { S.pr = true; disegnaFine(); manda(); }; $('#duoAltro').onclick = () => { S.fase = 'sala'; mostraSala(); G.scheda('duoSala'); manda(); }; $('#duoFineVia').onclick = () => { esci(); G.casa(); };
-  $('#duoCade').addEventListener('pointerdown', e => { if (!Q?.cade || Q.mo === SFIDA) return; e.preventDefault(); Q.tp++; navigator.vibrate?.(12); if (Q.tp % 4 === 0) suona('bolla'); });
+  $('#duoCade').addEventListener('pointerdown', e => { if (!Q?.cade || Q.mo === SFIDA) return; e.preventDefault(); Q.tp++; vibra(12); if (Q.tp % 4 === 0) suona('bolla'); });
   su('ondata', ({ P }) => { if (!Q || !S || S.fase !== 'partita' || Q.mo !== INSIEME) return; Q.P = P; if (!presente()) return; const capi = P.coda.filter(k => G.M.TIPI[k].capo), altri = P.coda.filter(k => !G.M.TIPI[k].capo); altri.length = Math.max(2, Math.ceil(altri.length * SOLITO.quota)); altri.splice(2, 0, ...capi); P.coda = altri; P.tot = altri.length; });
   su('nasce', ({ m }) => { if (Q && Q.mo === INSIEME && m.T.capo && presente()) { m.vita *= 1.6; m.max *= 1.6; } });
   su('morto', ({ m, P }) => { if (!Q || S?.fase !== 'partita') return; Q.uc++; if (Q.mo === INSIEME) { if (m.T.capo) { Q.cb++; nota('Gigante sconfitto: la casa guadagna un cuore!'); } return; } Q.serie = P.combo <= 1 ? 1 : Q.serie + 1; if (Q.serie < soglia() || !presente()) return; Q.serie = 0; const k = DISPETTI[Q.prossimo++ % 3], buoni = SPEDIBILI.filter(x => P.ondata >= x[1]), t = k === 'mostro' ? buoni[Math.floor(Math.random() * buoni.length)][0] : ''; spedisci(k, t); suona('spedito'); nota(`${k === 'mostro' ? G.M.TIPI[t].nome + ' spedito' : DETTO[k] + ' spedit' + (k === 'melma' ? 'a' : 'o')} ${a_()}!`); manda(); });

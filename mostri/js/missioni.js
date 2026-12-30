@@ -1,5 +1,6 @@
 // Le missioni: tre fasi ciascuna, un obiettivo sempre scritto sullo schermo e un finale vero.
 // main.js fa nascere i mostri dalla coda P.coda; qui si decide che cosa ci entra, quando la fase e' finita e che cos'altro si puo' colpire.
+import { vibra } from './vibra.js';
 import * as THREE from 'three';
 import { mergeGeometries } from '../../lib/three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as W from './mondo.js';
@@ -33,7 +34,7 @@ function chiudiPorta(p) { togli(porte, p); togli(bersagli, p); togli(segnali, p)
 const tinta = (p, q, luce) => { const u = p.v.pz?.uB.tinta; if (u) u.value.copy(ROSSO).lerp(VERDE, q).lerp(BIANCO, luce * .8); };
 function colpisciPorta(p, da) {
   if (p.vita <= 0) return; p.vita -= da; p.scossa = 1; W.schizza(p.pos, 0xb6f000, 4, 1.6, .025); const P = C.P(); if (p.vita > 0) return;
-  W.schizza(p.pos, 0xb6f000, p.madre ? 90 : 36, p.madre ? 4 : 2.8, .05); suona('sigillo'); navigator.vibrate?.([30, 30, 60]); C.punti(p.madre ? 1500 : 300); chiudiPorta(p); fatti++; annuncia('varco-chiuso', { P, v: p.v, madre: !!p.madre });
+  W.schizza(p.pos, 0xb6f000, p.madre ? 90 : 36, p.madre ? 4 : 2.8, .05); suona('sigillo'); vibra([30, 30, 60]); C.punti(p.madre ? 1500 : 300); chiudiPorta(p); fatti++; annuncia('varco-chiuso', { P, v: p.v, madre: !!p.madre });
   const resta = inTutto - fatti; if (resta) C.avviso('Varco chiuso!', resta === 1 ? 'Ne manca uno' : `Ne mancano ${resta}`, 1.4); else chiudiFase(P);
 }
 

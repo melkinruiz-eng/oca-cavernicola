@@ -1,13 +1,13 @@
 // Suoni creati sul momento. Quelli dei mostri arrivano dalla loro direzione: con le cuffie si sente chi e' alle spalle.
-let A = null, M = null, MU = null, R = null, muto = false;
+let A = null, M = null, MU = null, TE = null, R = null, muto = false; try { muto = !!localStorage.getItem('mostri-muto'); } catch { /* navigazione privata */ }
 export function accendi() {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* solo iPhone recenti */ }
   if (A) { A.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; A = new C(); A.resume();
-  M = A.createGain(); M.gain.value = .9; const co = A.createDynamicsCompressor(); M.connect(co).connect(A.destination); MU = A.createGain(); MU.gain.value = .5; MU.connect(M);
+  M = A.createGain(); M.gain.value = muto ? 0 : .9; const co = A.createDynamicsCompressor(); M.connect(co).connect(A.destination); MU = A.createGain(); MU.gain.value = .5; MU.connect(M); TE = A.createGain(); TE.gain.value = 0; TE.connect(M);
   R = A.createBuffer(1, A.sampleRate * 2, A.sampleRate); const d = R.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 }
 for (const n of ['pointerup', 'touchend', 'pageshow']) addEventListener(n, () => { if (A && A.state !== 'running' && !document.hidden) A.resume().catch(() => {}); }, true);
-export const zitto = si => { muto = si; if (M) M.gain.setTargetAtTime(si ? 0 : .9, A.currentTime, .03); };
+export const zitto = si => { muto = si; try { localStorage.setItem('mostri-muto', si ? 1 : ''); } catch { /* navigazione privata */ } if (M) M.gain.setTargetAtTime(si ? 0 : .9, A.currentTime, .03); };
 export const eMuto = () => muto;
 // p = posizione rispetto alla testa di chi gioca (destra, alto, dietro)
 const uscita = (p, dopo = 3) => { if (!p) return M; const n = A.createPanner(); n.panningModel = 'HRTF'; n.distanceModel = 'inverse'; n.refDistance = 1.6; n.rolloffFactor = .7; if (n.positionX) { n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; } else n.setPosition(p.x, p.y, p.z); n.connect(M); setTimeout(() => n.disconnect(), dopo * 1000 + 500); return n; };
@@ -34,6 +34,7 @@ const V = {
   verso: (p, k) => { const u = uscita(p, 1.2), r = .9 + Math.random() * .25; if (k === 'spettro') { nota(420 * r, 1.1, { v: .5, f2: 640 * r, tipo: 'sine', trema: 6, u, a: .25 }); return; } if (k === 'stridulo') { for (let i = 0; i < 3; i++) nota(1700 * r, .09, { v: .3, f2: 2600 * r, tipo: 'sawtooth', q: 4000, u, w: i * .11 }); return; }
     const b = k === 'gigante' ? 48 : 92; nota(b * r, .75, { v: 1, f2: b * r * .62, tipo: 'sawtooth', q: 900, trema: 27, u, a: .08 }); soffio(.7, { v: .4, f: 380, u, a: .08, Q: 2 }); },
   carica: p => { const u = uscita(p, .7); nota(140, .6, { v: .8, f2: 420, tipo: 'sawtooth', q: 1500, trema: 32, u, a: .2 }); },
+  ronzio: (a, b) => { nota(155, a, { v: 1, tipo: 'square', q: 700, a: .008 }); nota(155, b, { v: 1, tipo: 'square', q: 700, a: .008, w: a + .045 }); },
   morso: () => { soffio(.2, { v: 1, f: 700, f2: 120, tipo: 'lowpass' }); nota(95, .35, { v: .9, f2: 36, tipo: 'square', q: 500 }); },
   sputo: p => { const u = uscita(p, .5); soffio(.3, { v: .6, f: 600, f2: 1800, u }); nota(300, .25, { v: .4, f2: 110, tipo: 'sine', u }); },
   pugno: () => { soffio(.22, { v: .6, f: 400, f2: 1600, a: .06 }); nota(120, .2, { v: .8, f2: 45, tipo: 'sine', w: .06 }); }, bomba: () => { soffio(1.6, { v: 1, f: 900, f2: 60, tipo: 'lowpass' }); nota(90, 1.3, { v: 1, f2: 24, tipo: 'square', q: 300 }); },
@@ -67,4 +68,19 @@ const LINEA = [0, 0, 12, 0, 3, 0, 10, 7, 0, 0, 12, 0, 6, 5, 3, 1]; let passo = 0
 export function musica(ondata, attiva) {
   if (!A || !attiva || muto || A.state !== 'running') { prossimo = 0; return; } if (prossimo < A.currentTime) prossimo = A.currentTime + .05; const d = 60 / (104 + Math.min(50, ondata * 5)) / 4 * 2;
   while (prossimo < A.currentTime + .15) { const w = prossimo - A.currentTime, i = passo++ % 16; nota(55 * 2 ** (LINEA[i] / 12), d * .9, { v: .34, tipo: 'sawtooth', q: 420 + 300 * (i % 4 === 0), u: MU, w }); if (i % 4 === 0) nota(110, .13, { v: .7, f2: 40, tipo: 'sine', u: MU, w }); if (i % 2) soffio(.04, { v: .1, f: 7000, u: MU, w }); if (i % 8 === 4) soffio(.14, { v: .28, f: 1700, u: MU, w }); prossimo += d; }
+}
+// il tema del menu: un valzerino storto da casa stregata, scritto per questo gioco. 8 battute, prima pizzicate e poi con la voce da fantasma. Semitoni sopra il re; null = pausa
+const _ = null, CANTO = [[0, _, 3, 7, _, 6, 7, _], [10, _, 7, _, 6, 7, 3, _], [8, _, 7, 3, _, 0, 3, _], [2, _, -1, 2, _, 7, _, _], [0, _, 3, 7, _, 6, 7, _], [12, _, 10, 8, _, 10, 8, _], [7, _, 5, 2, _, -1, 2, _], [0, _, 7, _, 0, _, _, _]],
+  GIRO = [[0, 3, 7], [0, 3, 7], [-4, 0, 3], [-5, -1, 2], [0, 3, 7], [5, 8, 12], [-5, -1, 2], [0, 3, 7]], RE = 293.66, alto = s => RE * 2 ** (s / 12); let tPasso = 0, tDopo = 0, acceso = false;
+export function tema(attivo) {
+  if (!A || A.state !== 'running') return; attivo = attivo && !muto; if (attivo !== acceso) { acceso = attivo; TE.gain.cancelScheduledValues(A.currentTime); TE.gain.setTargetAtTime(attivo ? .8 : 0, A.currentTime, attivo ? .05 : .12); if (attivo) { tPasso = 0; tDopo = A.currentTime + .1; } } if (!attivo) return;
+  if (tDopo < A.currentTime) tDopo = A.currentTime + .05; const d = 60 / 118 / 2;
+  while (tDopo < A.currentTime + .45) {
+    const n = tPasso++ % 128, b = (n >> 3) % 8, i = n % 8, fantasma = n >= 64, w = tDopo - A.currentTime + (i % 2 ? d * .16 : 0), acc = GIRO[b], c = CANTO[b][i], u = TE;
+    if (i === 0 || i === 4) { nota(alto(acc[i ? 2 : 0] - 24), d * 1.5, { v: .55, tipo: 'triangle', u, w }); nota(alto(acc[i ? 2 : 0] - 12), .09, { v: .12, tipo: 'square', q: 900, u, w }); }
+    if (i % 4 === 2) { for (const s of acc) nota(alto(s), .12, { v: .13, tipo: 'square', q: 1500, u, w }); soffio(.05, { v: .14, f: 6500, u, w }); }
+    if (c !== _) { nota(alto(c + 12), .22, { v: fantasma ? .12 : .3, tipo: 'triangle', u, w }); nota(alto(c + 24), .1, { v: .07, tipo: 'sine', u, w }); if (fantasma) nota(alto(c + 12) * .97, d * 1.9, { v: .22, f2: alto(c + 12), tipo: 'sine', a: .07, trema: 0, u, w }); }
+    if (i === 7 && b % 4 === 3) for (let k = 0; k < 3; k++) soffio(.04, { v: .25, f: 1100 + k * 500, Q: 6, u, w: w + k * .07 }); // ossicini
+    tDopo += d;
+  }
 }
