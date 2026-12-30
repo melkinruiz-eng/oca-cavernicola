@@ -1,8 +1,9 @@
 // Il telefono come comando: si sceglie il cavernicolo e si salta quando tocca a lui.
+import { scelta } from './lingua.js';
 import { PERSONE } from './regole.js';
 import { apriStanza } from './stanza.js';
 export async function telefono(codice) {
-  const el = document.createElement('main'); el.id = 'tel'; el.innerHTML = '<h1></h1><p id="t2"></p><div id="carte" hidden></div><button id="grande" hidden>Salta!</button><div id="tasti" hidden></div><div id="aiuto" hidden><button id="riprova">Riprova</button><button id="daSolo">Gioca su questo telefono</button><small id="dettagli"></small></div>'; document.body.replaceChildren(el);
+  const el = document.createElement('main'); el.id = 'tel'; el.innerHTML = '<h1></h1><p id="t2"></p><div id="carte" hidden></div><button id="grande" hidden>Salta!</button><div id="tasti" hidden></div><div id="aiuto" hidden><button id="riprova">Riprova</button><button id="daSolo">Gioca su questo telefono</button><small id="dettagli"></small></div>'; el.append(scelta()); document.body.replaceChildren(el);
   const h = el.querySelector('h1'), p2 = el.querySelector('#t2'), carte = el.querySelector('#carte'), gr = el.querySelector('#grande'), tasti = el.querySelector('#tasti'), scrivi = (a, b = '') => { h.textContent = a; p2.textContent = b; };
   // se non ci si riesce a collegare lo si dice subito, con una via d'uscita: mai fermi in attesa senza spiegazioni
   const aiuto = el.querySelector('#aiuto'), PARTITA = 'Partita ' + codice.toUpperCase(), NO = 'Controlla che questo telefono sia su internet. Se continua, mettete i telefoni sulla stessa rete Wi-Fi.';

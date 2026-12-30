@@ -7,7 +7,7 @@ export const PERSONE = [
 export const SEGNI = {
   freccia: ['Freccia', 'Avanzi ancora dello stesso numero'], fiocco: ['Ghiaccio', 'Scivoli avanti, non si sa quanto'], pesce: ['Pesce', 'Mangi e tiri ancora'],
   orma: ['Orma', 'Un dinosauro ti insegue: corri avanti di 5'], palma: ['Palma', 'Voli avanti con la liana, da 2 a 5'], mano: ['Mano', 'Vi date la mano e vi scambiate il posto'],
-  spirale: ['Spirale', 'Sorpresa: può succedere di tutto'], mammut: ['Mammut', 'Un mammut ti insegue: indietro di 3'], fiamma: ['Fiamma', 'Scotta! Scappi indietro, da 2 a 4'],
+  spirale: ['Spirale', 'Sorpresa: può succedere di tutto'], mammut: ['Mammut', 'Un mammut ti insegue: indietro di 3'], fiamma: ['Fuoco', 'Scotta! Scappi indietro, da 2 a 4'],
   scorpione: ['Scorpione', 'Uno scorpione gigante ti insegue: indietro da 2 a 4'], sole: ['Sole', 'Troppo caldo: salti un turno'], teschio: ['Teschio', 'Cadi nel buco e riparti dall\'inizio'] };
 const ZONE = [ // prima e ultima casella, segni da mettere
   [3, 15, ['fiocco', 'fiocco', 'pesce', 'mammut', 'freccia', 'spirale']], [17, 31, ['fiamma', 'fiamma', 'freccia', 'teschio', 'spirale', 'mano']],

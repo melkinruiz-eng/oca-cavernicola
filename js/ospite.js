@@ -1,8 +1,9 @@
 // Chi ha inquadrato il codice: sceglie il cavernicolo e poi vede e gioca la stessa partita sul suo telefono.
+import { scelta } from './lingua.js';
 import { apriStanza } from './stanza.js';
 export function creaOspite({ codice, insieme, esci, colori, collega, suona, dentro, guarda, finita }) {
   document.body.classList.add('ospite'); const NOME = 'Partita ' + codice.toUpperCase(), NO = 'Controlla che questo telefono sia su internet. Se continua, mettete i telefoni sulla stessa rete Wi-Fi.';
-  const el = document.createElement('section'); el.id = 'osp'; el.innerHTML = '<div class="q"><h2></h2><p></p><div class="carte" hidden></div><div class="aiuto" hidden><button class="ri">Riprova</button><button class="so piatto">Gioca da solo</button><small></small></div></div>'; document.body.append(el);
+  const el = document.createElement('section'); el.id = 'osp'; el.innerHTML = '<div class="q"><h2></h2><p></p><div class="carte" hidden></div><div class="aiuto" hidden><button class="ri">Riprova</button><button class="so piatto">Gioca da solo</button><small></small></div></div>'; el.firstChild.append(scelta()); document.body.append(el);
   const $ = s => el.querySelector(s), carte = $('.carte'), aiuto = $('.aiuto'); let visto = '';
   // mostra un pannello; si ridisegna solo se cambia qualcosa
   const mostra = (a, b = '', { c = false, x = false, sotto = false } = {}) => { const k = [a, b, c, x, sotto].join('|'); if (k === visto) return; visto = k; el.hidden = !a; el.classList.toggle('sotto', sotto); $('h2').textContent = a; $('p').textContent = b; $('p').hidden = !b; carte.hidden = !c; aiuto.hidden = !x; };

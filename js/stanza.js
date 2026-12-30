@@ -1,6 +1,6 @@
 // Collegamento diretto tra i telefoni (WebRTC): i messaggi vanno da un telefono all'altro senza passare da un server.
 // Il servizio PeerJS serve solo a presentarli all'inizio, usando il codice della partita. Chi invita sta al centro, gli altri si collegano a lui.
-export const EDIZIONE = 34, OGNI = 32;
+export const EDIZIONE = 35, OGNI = 32;
 const NOME = 'oca-cavernicola-', RETE = () => window.__retePeer || {};
 export function apriStanza(codice, ruolo, arriva, finita) {
   const altro = ruolo === 'h' ? 'p' : 'h', gente = new Map(), fili = new Set(), nati = Date.now(); let peer = null, ultimo = null, ora = 0, chiuso = false, nota = null, stato = 'apro', riprova = 0, tenta = 0, rtt = 0, via = '';
