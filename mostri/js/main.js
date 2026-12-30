@@ -57,7 +57,7 @@ const tiro = m => { const p = m.pos, a = p.dot(dir); if (a < .1 || !M.mirabile(m
 function mirato(cono = 0) { let b = null; for (const m of M.vivi) { const h = tiro(m); if (h && h.d < h.r + cono * h.a && (!b || h.a < b.a)) b = { ...h, m }; } for (const p of M.palle) { const q = p.g.position, a = q.dot(dir); if (a < .1) continue; const d = Math.sqrt(Math.max(0, q.lengthSq() - a * a)); if (d < .17 + .04 * a + cono * a && (!b || a < b.a)) b = { a, d, p }; }
   for (const o of Mi.bersagli) { const a = o.pos.dot(dir); if (a < .1) continue; const d = Math.sqrt(Math.max(0, o.pos.lengthSq() - a * a)); if (d < o.r + .02 * a + cono * a * .5 && (!b || a < b.a)) b = { a, d, o }; } return b; }
 function preso(h, A, quota = 1) {
-  if (h.o) { suona('colpito', orecchio(h.o.pos), .4); h.o.botta(A.danno * P.danno * (P.forza[P.arma] || 1) * quota); return; }
+  if (h.o) { suona('colpito', orecchio(h.o.pos), .4); h.o.botta(A.danno * (A.cono ? 1.6 : 1) * P.danno * (P.forza[P.arma] || 1) * quota); return; }
   if (h.p) { W.schizza(h.p.g.position, h.p.tinta, 8, 1.6, .025); M.toglipalla(h.p); suona('colpito', orecchio(tmp.copy(dir).multiplyScalar(h.a)), 1.5); punti(25); return; }
   const m = h.m; if (M.para(m)) { M.parato(m); if (!P.visti.has('para')) { P.visti.add('para'); avviso('Para tutto!', 'Aspetta la bocca aperta o dagli un pugno', 1.8); } return; }
   // cr: 0 corpo, 1 punto debole, 2 punto debole scoperto
