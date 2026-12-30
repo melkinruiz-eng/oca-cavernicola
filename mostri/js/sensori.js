@@ -16,12 +16,21 @@ function arriva(e) {
 // dentro una pagina di Claude telecamera e movimento passano da un permesso della pagina; sul sito questo non esiste e si salta
 let permessi = null; try { window.claude?.use?.('permissions').then(p => { permessi = p; }).catch(() => {}); } catch { /* niente permessi da chiedere */ }
 export async function permessoPagina() { if (!permessi) return; try { await Promise.race([permessi.request(['camera', 'motion']), new Promise(r => setTimeout(r, 60000))]); } catch { /* si prova lo stesso */ } }
+// passi: il giroscopio sente solo le rotazioni; che si cammina lo dice l'accelerometro, dal su e giu' del corpo.
+// Serve un ritmo (due colpi a distanza di un passo), altrimenti girarsi di scatto o toccare lo schermo sembrerebbe camminare
+const cam = { liscio: 0, su: false, ultimo: -9, ritmo: 0, t: 0 }; sensori.passi = 0;
+function scossa(e) {
+  const a = e.acceleration, g = e.accelerationIncludingGravity; if (!a || a.x == null || !g || g.x == null) return; const x = g.x - a.x, y = g.y - a.y, z = g.z - a.z, n = Math.hypot(x, y, z); if (n < 5) return;
+  const t = performance.now() / 1000, dt = Math.min(.1, t - cam.t || .016), r = e.rotationRate, gira = r ? Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0) : 0; cam.t = t; cam.liscio += ((a.x * x + a.y * y + a.z * z) / n - cam.liscio) * Math.min(1, dt / .07);
+  if (!cam.su && cam.liscio > .9) { cam.su = true; const d = t - cam.ultimo; if (d < .28) return; cam.ultimo = t; if (gira > 130) { cam.ritmo = 0; return; } cam.ritmo = d < 1.1 ? cam.ritmo + 1 : 0; if (cam.ritmo === 1) sensori.passi += 2; else if (cam.ritmo > 1) sensori.passi++; }
+  else if (cam.su && cam.liscio < .1) cam.su = false;
+}
 // va chiamata dentro il tocco del giocatore: l'iPhone chiede il permesso solo cosi'
 export async function chiediMovimento() {
   try { const D = window.DeviceOrientationEvent; if (!D) return false;
     const Mo = window.DeviceMotionEvent, chieste = []; if (D.requestPermission) chieste.push(D.requestPermission()); if (Mo?.requestPermission) chieste.push(Mo.requestPermission());
     if (chieste.length && !(await Promise.allSettled(chieste)).some(r => r.value === 'granted')) return false;
-    addEventListener('deviceorientation', arriva); await new Promise(r => { const t0 = Date.now(), k = setInterval(() => { if (sensori.vero || Date.now() - t0 > 1200) { clearInterval(k); r(); } }, 50); });
+    addEventListener('deviceorientation', arriva); addEventListener('devicemotion', scossa); await new Promise(r => { const t0 = Date.now(), k = setInterval(() => { if (sensori.vero || Date.now() - t0 > 1200) { clearInterval(k); r(); } }, 50); });
     return sensori.vero;
   } catch { return false; }
 }

@@ -49,6 +49,7 @@ export function colpisci(m, danno, dir, spinta = .25) { // vero se e' morto
 }
 export function spara(m) { const T = m.T, s = new THREE.Sprite(new THREE.SpriteMaterial({ map: TLUCE, color: T.tinta, transparent: true, depthWrite: false })), g = new THREE.Mesh(new THREE.IcosahedronGeometry(.09, 1), new THREE.MeshLambertMaterial({ color: T.tinta, emissive: T.tinta, emissiveIntensity: .5 })); s.scale.setScalar(.5); g.add(s); g.position.copy(m.pos); g.position.y += T.alt * .1; scena.add(g); palle.push({ g, danno: T.danno * .7, tinta: T.tinta, vel: T.capo ? 2.4 : 1.9 }); }
 export const toglipalla = p => { const i = palle.indexOf(p); if (i >= 0) palle.splice(i, 1); scena.remove(p.g); p.g.geometry.dispose(); p.g.material.dispose(); p.g.children[0].material.dispose(); };
+export function sposta(x, z) { for (const m of vivi) { m.pos.x -= x; m.pos.z -= z; for (const k of ['da', 'a', 'p0', 'p1']) if (m[k]) { m[k].x -= x; m[k].z -= z; } if (m.stato === 'esce') m.piano.constant += m.piano.normal.x * x + m.piano.normal.z * z; m.ombra.position.x -= x; m.ombra.position.z -= z; } for (const p of palle) { p.g.position.x -= x; p.g.position.z -= z; } }
 export function pulisci() { while (vivi.length) via(vivi[0]); while (palle.length) toglipalla(palle[0]); }
 // un passo di tutti. morde(m) quando il mostro arriva addosso, palla(p) quando un proiettile colpisce
 export function passo(dt, { morde, palla, orecchio }) {
