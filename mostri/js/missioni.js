@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../../lib/three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as W from './mondo.js';
 import * as M from './mostri.js';
+import * as Pi from './pianta.js';
 import { annuncia, su, tempo } from './eventi.js';
 import { suona } from './suoni.js';
 import { dati } from './progressi.js';
@@ -25,7 +26,7 @@ const RAGGIO = 1.22, ROSSO = new THREE.Color(0xff4a2e), VERDE = new THREE.Color(
 function apri(P, o) {
   const occupato = v => porte.some(p => p.v === v), libere = C.varchi().filter(v => !occupato(v) && Math.hypot(v.pos.x, v.pos.z) > 1.2 && Math.hypot(v.pos.x, v.pos.z) < 7); let v = !o.madre && libere.length && !P.mis.tombe ? caso(libere) : null, mia = false;
   if (!v) { let a = 0, tenta = 0; const y = sguardo(); do { a = !fatti && !porte.length && P.fase === 1 ? y : o.madre ? y + (Math.random() - .5) : y + (Math.random() < .5 ? -1 : 1) * (.7 + Math.random() * 1.7); } while (++tenta < 12 && porte.some(p => Math.cos(Math.atan2(p.pos.x, -p.pos.z) - a) > .55));
-    const T_ = P.mis.tombe, d = W.varcoACaso(a, T_ ? 'tomba' : o.madre || (!fatti && P.fase === 1) ? 'muro' : caso(['muro', 'muro', 'pavimento', 'soffitto'])), r = Math.hypot(d.pos.x, d.pos.z), k = Math.min(1, 3.5 / r) * (o.madre ? .95 : 1); d.pos.x *= k; d.pos.z *= k; const g = T_ ? o.madre ? 1.5 : 1 : o.madre ? 2 : RAGGIO; d.rx *= g; d.ry *= g; if (o.madre && !T_) d.pos.y = -.15;
+    const T_ = P.mis.tombe, d = W.varcoACaso(a, T_ ? 'tomba' : o.madre || (!fatti && P.fase === 1) ? 'muro' : caso(['muro', 'muro', 'pavimento', 'soffitto'])), r = Math.hypot(d.pos.x, d.pos.z), k = d.casa ? 1 : Math.min(1, 3.5 / r) * (o.madre ? .95 : 1); d.pos.x *= k; d.pos.z *= k; const g = T_ ? o.madre ? 1.5 : 1 : o.madre ? 2 : RAGGIO; d.rx *= g; d.ry *= g; if (o.madre && !T_) d.pos.y = -.15;
     v = W.nuovoVarco(d); if (T_) v.m.scale.z = g; v.vita = 1e9; v.fisso = true; mia = true; }
   v.eta = 0; v.pronto = 0; v.m.visible = true; const p = { v, mia, madre: o.madre, pos: v.pos, r: (v.rx + v.ry) / 2 * .86, vita: o.vita, max: o.vita, scossa: 0, sx: v.rx, sy: v.ry, sz: v.m.scale.z, prima: v.pz.uB.tinta.value.clone(), colore: '#ffffff' };
   if (v.tipo === 'tomba') { p.pos = new THREE.Vector3(); p.r = .72 * p.sz; alLapide(p); } // si mira alla lapide, non al buco per terra
@@ -58,12 +59,12 @@ function forziere() {
 export const ilTesoro = () => tesoro?.posato ? tesoro : null;
 // segue lo sguardo finche' non viene posato
 export function mostraTesoro(si) { if (!si) { if (tesoro && !tesoro.posato) W.scena.remove(tesoro.m); return; } tesoro ||= forziere(); if (!tesoro.m.parent) W.scena.add(tesoro.m); tesoro.posato = false; tesoro.corr = null; tesoro.foto = null; tesoro.m.visible = true; }
-export function guidaTesoro() { if (!tesoro || tesoro.posato || !tesoro.m.parent) return; C.camera.getWorldDirection(v1); const h = Math.hypot(v1.x, v1.z) || .001, r = Math.max(1.3, Math.min(3, v1.y < -.05 ? W.PAV / v1.y * h : 3)); tesoro.pos.set(v1.x / h * r, W.PAV, v1.z / h * r); tesoro.t.copy(tesoro.pos); tesoro.m.position.copy(tesoro.pos); tesoro.m.rotation.y = Math.atan2(-v1.x, -v1.z); }
+export function guidaTesoro() { if (!tesoro || tesoro.posato || !tesoro.m.parent) return; C.camera.getWorldDirection(v1); const h = Math.hypot(v1.x, v1.z) || .001, r = Pi.appoggio(v1.x, v1.z, Math.max(1.3, Math.min(3, v1.y < -.05 ? W.PAV / v1.y * h : 3))); tesoro.pos.set(v1.x / h * r, W.PAV, v1.z / h * r); tesoro.t.copy(tesoro.pos); tesoro.m.position.copy(tesoro.pos); tesoro.m.rotation.y = Math.atan2(-v1.x, -v1.z); }
 export function posaTesoro() { guidaTesoro(); tesoro.posato = true; W.schizza(tesoro.pos, O, 24, 2, .03); suona('monete'); return tesoro; }
 const versoTesoro = m => tesoro.posato && m.ladro && m.stato === 'va';
 function ladri(dt) { // la pausa tiene fermi i mostri nel loro modulo; il cammino verso il forziere lo fa questo
   for (const m of M.vivi) { if (m.eta < .1 && m.visto !== m.varco) { m.visto = m.varco; m.ladro = m.T.capo || Math.random() < .75; m.morsoT = .5; if (m.T.capo) m.vita = m.max = 26; /* qui ha fretta: meno duro che nelle ondate */ } if (!versoTesoro(m)) continue; m.pausa = .5; if (m.dopo > 0) continue;
-    const p = m.pos; v1.subVectors(tesoro.pos, p).setY(0); const d = v1.length(), arrivo = .42 + m.r * .7; if (d > arrivo) { v1.multiplyScalar(1 / d); const z = Math.sin(m.eta * 1.9 + m.fase) * Math.min(.7, m.T.zigzag || .25) * Math.min(1, d - arrivo); p.x += (v1.x * m.T.vel - v1.z * z) * dt; p.z += (v1.z * m.T.vel + v1.x * z) * dt; }
+    const p = m.pos; v1.subVectors(tesoro.pos, p).setY(0); const d = v1.length(), arrivo = .42 + m.r * .7; if (d > arrivo) { v1.multiplyScalar(1 / d); if (m.T.vol == null) Pi.strada(p, v1, tesoro.pos.x, tesoro.pos.z); const z = Math.sin(m.eta * 1.9 + m.fase) * Math.min(.7, m.T.zigzag || .25) * Math.min(1, d - arrivo); p.x += (v1.x * m.T.vel - v1.z * z) * dt; p.z += (v1.z * m.T.vel + v1.x * z) * dt; }
     else if ((m.morsoT -= dt) <= 0) { m.morsoT = 1.25; M.anima(m, 'Bite_Front', true, 1.3); rosicchia(Math.min(4, m.T.danno * .22)); }
     if (m.T.vol != null) p.y += (W.PAV + .45 + m.T.alt * .4 - p.y) * Math.min(1, dt * 5) * Math.max(0, 1 - d / 2.2); }
 }
@@ -73,7 +74,7 @@ function rosicchia(n) { const P = C.P(); if (P.chiusa || C.stato() !== 'gioco') 
 let lampada = null, prossima = 0, torciaVista = -1; const velo = document.querySelector('#buio');
 const torcia = q => { const k = Math.round((.5 + .5 * q) * 25) / 25; if (k !== torciaVista) { torciaVista = k; U.tor.value = k; } };
 const LAMP = new THREE.Group(); { const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: W.TLUCE, color: 0xffd84a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); l.scale.setScalar(.75); LAMP.add(l, new THREE.Mesh(mergeGeometries([new THREE.SphereGeometry(.1, 16, 12), new THREE.CylinderGeometry(.05, .045, .1, 10).translate(0, -.12, 0)]), new THREE.MeshBasicMaterial({ color: 0xfff2b0 }))); LAMP.visible = false; W.scena.add(LAMP); }
-function accendiLampada(P) { const a = sguardo() + (Math.random() < .5 ? -1 : 1) * (.45 + Math.random() * 1.4); LAMP.position.set(Math.sin(a) * 2.3, -.15 + Math.random() * .5, -Math.cos(a) * 2.3); LAMP.visible = true; lampada = { pos: LAMP.position, y: LAMP.position.y, r: .24, vita: 13, colore: '#ffd84a', eta: 0, botta: () => { W.schizza(LAMP.position, 0xffd84a, 20, 2.4, .03); spegniLampada(); P.torcia = 1; P.lampade = (P.lampade || 0) + 1; C.punti(150); suona('lampadina'); } }; bersagli.push(lampada); segnali.push(lampada); if (!P.dettoLampada) { P.dettoLampada = true; C.avviso('Spara alla lampadina!', 'Ricarica la torcia', 2.4); } }
+function accendiLampada(P) { const a = sguardo() + (Math.random() < .5 ? -1 : 1) * (.45 + Math.random() * 1.4); const l = Pi.limite(Math.sin(a), -Math.cos(a), 2.3); LAMP.position.set(Math.sin(a) * l, -.15 + Math.random() * .5, -Math.cos(a) * l); LAMP.visible = true; lampada = { pos: LAMP.position, y: LAMP.position.y, r: .24, vita: 13, colore: '#ffd84a', eta: 0, botta: () => { W.schizza(LAMP.position, 0xffd84a, 20, 2.4, .03); spegniLampada(); P.torcia = 1; P.lampade = (P.lampade || 0) + 1; C.punti(150); suona('lampadina'); } }; bersagli.push(lampada); segnali.push(lampada); if (!P.dettoLampada) { P.dettoLampada = true; C.avviso('Spara alla lampadina!', 'Ricarica la torcia', 2.4); } }
 function spegniLampada() { if (!lampada) return; togli(bersagli, lampada); togli(segnali, lampada); lampada = null; LAMP.visible = false; prossima = 9; }
 
 // --- le tre missioni. ritmo = secondi tra un mostro e l'altro, liv = ondata equivalente
@@ -94,7 +95,7 @@ const M3 = {
     fase(P, f) { P.coda = Array.from({ length: [8, 12, 15][f] }, () => caso(this.sacchi[f])); if (f === 0) { P.coda[0] = 'greendemon'; tesoro.vita = tesoro.max; } else tesoro.vita = Math.min(tesoro.max, tesoro.vita + 15); if (f === 2) P.coda.splice(8, 0, 'cyclops'); P.tot = P.coda.length; },
     passo(P, dt) { ladri(dt * tempo.scala); tesoro.avvisoT -= dt; tesoro.scossa = Math.max(0, tesoro.scossa - dt * 3); const s = tesoro.scossa, q = tesoro.vita / tesoro.max; tesoro.cassa.rotation.z = Math.sin(P.gioco * 45) * .06 * s; tesoro.oro.scale.set(.4 + .6 * q, .05 + .95 * q, .4 + .6 * q); tesoro.cerchio.material.color.setHex(q < .35 ? 0xff4a2e : O); tesoro.cerchio.scale.setScalar(1 + .05 * Math.sin(P.gioco * 4)); if (!segnali.includes(tesoro)) segnali.push(tesoro); },
     dopo() { for (const m of M.vivi) if (versoTesoro(m)) m.g.rotation.y = Math.atan2(tesoro.pos.x - m.pos.x, tesoro.pos.z - m.pos.z); },
-    dove(T) { const L = C.varchi().filter(v => !v.pronto && Math.hypot(v.pos.x, v.pos.z) > 1.2 && Math.hypot(v.pos.x, v.pos.z) < 7 && v.pos.distanceTo(tesoro.pos) > 1.4); if (L.length && !T.capo && Math.random() < .7) return caso(L); let d; for (let i = 0; i < 10; i++) { d = W.varcoACaso(Math.random() * 6.28, T.capo ? 'pavimento' : caso(['muro', 'muro', 'pavimento', 'soffitto'])); if (Math.hypot(d.pos.x - tesoro.pos.x, d.pos.z - tesoro.pos.z) > 2.1) break; } return d; },
+    dove(T) { const sotto = !T.capo && Math.random() < .25 && Pi.daMobile(Math.random() * 6.28, M.vivi.map(m => m.varco)); if (sotto) return sotto; const L = C.varchi().filter(v => !v.pronto && Math.hypot(v.pos.x, v.pos.z) > 1.2 && Math.hypot(v.pos.x, v.pos.z) < 7 && v.pos.distanceTo(tesoro.pos) > 1.4); if (L.length && !T.capo && Math.random() < .7) return caso(L); let d; for (let i = 0; i < 10; i++) { d = W.varcoACaso(Math.random() * 6.28, T.capo ? 'pavimento' : caso(['muro', 'muro', 'pavimento', 'soffitto'])); if (Math.hypot(d.pos.x - tesoro.pos.x, d.pos.z - tesoro.pos.z) > 2.1) break; } return d; },
     testo: P => [`Tesoro al ${Math.ceil(tesoro.vita)}%, ladri: ${P.coda.length + M.vivi.filter(m => m.stato !== 'muore' && !m.T.piccolo).length}`, tesoro.vita / tesoro.max],
     quanteStelle: () => 1 + (tesoro.vita >= 50) + (tesoro.vita >= 95), mancava: P => { const n = P.coda.length + M.vivi.length; return P.fase < 3 ? `Eri alla fase ${P.fase} di 3.` : n > 1 ? `Restavano ${n < 7 ? 'solo ' : ''}${n} ladri${n < 7 ? '!' : '.'}` : 'Ne restava uno solo!'; }, vittoria: 'Tesoro salvo!', persa: 'Tesoro rubato!', consiglio: 'Mettiti tra il forziere e la porta: i ladri li vedi arrivare tutti.' },
   buio: { nome: 'Resisti al buio', breve: 'Qualcuno ha spento la luce. Resisti tre minuti con una torcia che si scarica.', liv: [2, 4, 5], ritmo: [4.4, 3.2, 2.6], stelle: ['Resisti fino all\'alba', 'Finisci con metà vita', 'Prendi 8 lampadine'],
@@ -125,7 +126,7 @@ export function passo(P, dt) { // prima dei mostri
   P.gioco = (P.gioco || 0) + dt; const K = P.mis; if (!K) return; K.passo(P, dt);
 }
 // secondi prima del prossimo mostro; chi ha gia' perso ha un po' piu' di respiro
-export const ritmo = P => P.mis ? (P.mis.ritmoOra?.(P) || P.mis.ritmo[P.fase - 1]) * (1 + .12 * Math.min(3, dati.stelle[P.id] ? 0 : dati.perse[P.id] || 0)) : 0;
+export const ritmo = P => P.mis ? (P.mis.ritmoOra?.(P) || P.mis.ritmo[P.fase - 1]) * (1 + .12 * Math.min(3, dati.stelle[P.id] ? 0 : dati.perse[P.id] || 0)) * (Pi.taglia() < 0 ? 1.2 : 1) : 0; // stanza piccola: piu' respiro
 export const dopo = P => P.mis?.dopo?.();
 export const dove = (P, T) => P.mis?.dove?.(T);
 // forziere e lampadina stanno fermi in casa: scorrono insieme alla stanza quando si cammina

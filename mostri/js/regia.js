@@ -2,6 +2,7 @@
 import * as M from './mostri.js';
 import * as W from './mondo.js';
 import { CREPA, varchi as aperti } from './varchi.js';
+import * as Pi from './pianta.js';
 import { suona } from './suoni.js';
 import { annuncia, tempo } from './eventi.js';
 const ENTRA = [['greendemon', 1, 5], ['ghost', 1, 4], ['bat', 2, 4], ['crab', 3, 4], ['skull', 4, 4], ['alien', 5, 3], ['cthulhu', 6, 3], ['demon', 7, 3], ['zombi', 2, 4], ['zombina', 3, 3]]; // [chi, da quale ondata, quanto spesso]
@@ -24,16 +25,17 @@ export function avvia(P, pool) {
 // gli zombie vengono solo da sottoterra: da una tomba gia' aperta li' vicino, oppure da una nuova che spunta dove c'e' posto
 function scegliTomba(ang) {
   const lontana = v => Math.hypot(v.pos.x, v.pos.z), tombe = aperti.filter(v => v.tipo === 'tomba'), libere = tombe.filter(v => !v.occupato && !M.vivi.some(m => m.varco === v && m.stato === 'esce') && v.eta > CREPA && v.vita > 1 && lontana(v) > 1.3 && lontana(v) < 6);
-  if (libere.length && (tombe.length > 2 || Math.random() < .65)) { libere.sort((a, b) => Math.abs(giro(angolo(a.pos) - ang)) - Math.abs(giro(angolo(b.pos) - ang))); if (tombe.length > 2 || Math.abs(giro(angolo(libere[0].pos) - ang)) < 1.5) return libere[0]; }
+  if (libere.length && (tombe.length > 2 - (Pi.taglia() < 0) || Math.random() < .65)) { libere.sort((a, b) => Math.abs(giro(angolo(a.pos) - ang)) - Math.abs(giro(angolo(b.pos) - ang))); if (tombe.length > 2 - (Pi.taglia() < 0) || Math.abs(giro(angolo(libere[0].pos) - ang)) < 1.5) return libere[0]; }
   let d; for (let i = 0; i < 14; i++) { d = W.varcoACaso(ang + (i % 2 ? 1 : -1) * i * .22, 'tomba'); if (aperti.every(v => Math.hypot(v.pos.x - d.pos.x, v.pos.z - d.pos.z) > 1.7 || v.tipo === 'soffitto' || !v.m.visible && v.eta >= 0)) break; } return W.nuovoVarco(d);
 }
 function scegliVarco(T, ang, varchi, n, lontanoDa, imposto) {
   if (T.tomba && imposto?.tipo !== 'tomba') return scegliTomba(ang);
   if (imposto?.m) return imposto; if (imposto) { const v = W.nuovoVarco(imposto); if (T.capo) v.m.scale.multiplyScalar(1.7); return v; } // lo decide la missione
+  if (!T.capo && Math.random() < .35) { const q = Pi.daMobile(ang, aperti); if (q) return W.nuovoVarco(q); } // dietro il divano, dentro l'armadio
   const liberi = varchi.filter(v => { const r = Math.hypot(v.pos.x, v.pos.z); return !v.pronto && !v.occupato && r > 1.2 && r < 7 && !(lontanoDa && v.pos.distanceTo(lontanoDa) < .8); }); let v = null;
-  if (liberi.length && !T.capo && Math.random() < .75) { let b = 9; for (const q of liberi) { const d = Math.abs(giro(angolo(q.pos) - ang)) + Math.random() * .9; if (d < b) { b = d; v = q; } } }
-  if (v) return v; const c = Math.random(), d = W.varcoACaso(ang, T.capo ? 'pavimento' : n === 1 ? c < .3 ? 'pavimento' : 'muro' : c < .34 ? 'pavimento' : c < .56 ? 'soffitto' : 'muro'); if (T.capo) { d.pos.multiplyScalar(3.4 / Math.hypot(d.pos.x, d.pos.z)); d.pos.y = W.PAV; }
-  if (d.tipo === 'muro') { const r = Math.hypot(d.pos.x, d.pos.z), k = Math.min(r, 4.2) / r; d.pos.x *= k; d.pos.z *= k; } // piu' in la' sparirebbe dietro il muro della stanza finta
+  if (liberi.length && !T.capo && Math.random() < (Pi.attiva() ? .6 : .75)) { let b = 9; for (const q of liberi) { const d = Math.abs(giro(angolo(q.pos) - ang)) + Math.random() * .9; if (d < b) { b = d; v = q; } } }
+  if (v) return v; const c = Math.random(), d = W.varcoACaso(ang, T.capo ? 'pavimento' : n === 1 ? c < .3 ? 'pavimento' : 'muro' : c < .34 ? 'pavimento' : c < .56 ? 'soffitto' : 'muro'); if (T.capo && !d.casa) { d.pos.multiplyScalar(3.4 / Math.hypot(d.pos.x, d.pos.z)); d.pos.y = W.PAV; }
+  if (d.tipo === 'muro' && !d.casa) { const r = Math.hypot(d.pos.x, d.pos.z), k = Math.min(r, 4.2) / r; d.pos.x *= k; d.pos.z *= k; } // piu' in la' sparirebbe dietro il muro della stanza finta
   v = W.nuovoVarco(d); if (T.capo) v.m.scale.multiplyScalar(1.7); return v;
 }
 // si sente prima di vederlo: bussa ai muri, zampetta su soffitto e pavimento, ridacchia. Alle spalle l'anticipo e' maggiore
@@ -46,6 +48,7 @@ function chiama(P, K, extra) {
   const spia = !extra && !spia_ && !T.capo && (primo && n === 1 || P.spie < 1 + n / 2 && Math.random() < .3) ? n === 1 ? 2.6 : 1.9 : 0; if (spia) P.spie++;
   v.occupato = true; if (!v.fisso) { if (v.tipo === 'tomba' && v.eta > CREPA) v.vita = Math.max(v.vita, 5 + t); else { v.eta = CREPA - t; v.vita = (v.tipo === 'tomba' ? 8 : 3) + t; } } P.arrivi.push({ tipo, v, t, spalle, spia, vita: extra ? 0 : spia_?.vita || 0, extra: !!extra, piccolo: !!extra?.piccolo, polvere: 0 });
   const p = K.orecchio(v.pos), voce = Math.min(1.5, .95 / T.alt); if (T.capo) suona('ruggito', p); else if (spia_ && !extra) suona('passetti', K.orecchio(spia_.pos), p); else if (v.tipo === 'tomba') suona('lapide', p); else if (Math.random() < .25 && n > 1) suona('risatina', p, voce); else suona(v.tipo === 'muro' || v.tipo === 'porta' ? 'bussa' : 'passetti', p);
+  if (v.mobile && !P.visti.has(v.mobile.tipo) && K.avviso(v.mobile.K.detto, '', 1.3, true)) P.visti.add(v.mobile.tipo);
   annuncia('annuncio', { v, tipo, spalle, fra: t }); if (!extra) P.dopoSpia = null;
 }
 function nato(P, K, a) {
@@ -64,7 +67,7 @@ export function passo(P, dt, K) {
   let vivi = 0, capo = false; for (const m of M.vivi) if (m.stato !== 'muore') { vivi++; capo ||= !!m.T.capo; } const arrivi = P.arrivi.length, fuoriCoda = P.arrivi.filter(a => a.extra).length, restano = P.coda.length - (arrivi - fuoriCoda), n = P.ondata; P.attesa -= dt;
   if (restano > 0) {
     if (!vivi && !arrivi && P.nati) P.attesa = Math.min(P.attesa, P.mis ? .3 : P.fiato ? .8 : .15); // campo vuoto: non si aspetta
-    const inizio = P.resta === grande(n, P.gruppo) || !P.nati, posto = vivi + arrivi < (capo ? 3 : Math.min(7, 2 + Math.ceil(n / 2)));
+    const inizio = P.resta === grande(n, P.gruppo) || !P.nati, posto = vivi + arrivi < (capo ? 3 : Math.max(2, Math.min(7, 2 + Math.ceil(n / 2)) + Pi.taglia()));
     if (P.attesa <= 0 && posto && !(P.fiato && inizio && vivi > 1 && P.attesa > -7)) { K.seme(() => chiama(P, K)); const r = K.ritmo(); if (r) { P.attesa = r; P.resta = 1; P.fiato = false; } else if (--P.resta > 0) { P.attesa = .75; P.fiato = false; } else { const picco = P.gruppo % 3 === 2; P.gruppo++; P.resta = grande(n, P.gruppo); P.lato = null; P.fiato = picco; P.attesa = picco ? 2 : Math.max(1, 2.8 - n * .2); } }
     return false;
   }

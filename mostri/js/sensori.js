@@ -4,7 +4,7 @@ const G = Math.PI / 180, Z = new THREE.Vector3(0, 0, 1), ALZA = new THREE.Quater
 const eu = new THREE.Euler(), giro = new THREE.Quaternion(), qa = new THREE.Quaternion(), av = new THREE.Vector3();
 // l'immagine della telecamera arriva in ritardo rispetto al giroscopio: usando la posa di poco fa i mostri restano incollati alla casa
 const RITARDO = 50;
-export const sensori = { vero: false, video: false, posa: new THREE.Quaternion(), fuoco: 1, conta: true, yaw: 0, pitch: 0 };
+export const sensori = { vero: false, video: false, posa: new THREE.Quaternion(), fuoco: 1, conta: true, giro: 0, yaw: 0, pitch: 0 };
 const storia = []; let base = null;
 function arriva(e) {
   if (e.alpha == null || e.beta == null) return;
@@ -41,7 +41,9 @@ export async function chiediTelecamera(video) {
 }
 // tornando da un'altra app l'iPhone puo' aver spento la telecamera
 export async function risveglia(video) { if (!sensori.video) return true; const t = video.srcObject?.getVideoTracks()[0]; if (!t || t.readyState === 'ended') return chiediTelecamera(video); await Promise.race([video.play().catch(() => {}), new Promise(r => setTimeout(r, 1200))]); return t.readyState === 'live'; } // play() a volte non risponde: non si aspetta oltre
-export function leggi(out) {
+const SU = new THREE.Vector3(0, 1, 0), correzione = new THREE.Quaternion();
+export function leggi(out) { posa(out); return sensori.vero && sensori.giro ? out.premultiply(correzione.setFromAxisAngle(SU, sensori.giro)) : out; } // giro = quanto l'aggancio visivo ha corretto la bussola
+function posa(out) {
   if (!sensori.vero) return out.setFromEuler(eu.set(sensori.pitch, sensori.yaw, 0, 'YXZ'));
   const t = performance.now() - (sensori.video ? RITARDO : 0); let i = storia.length - 1; while (i > 0 && storia[i].t > t) i--;
   const a = storia[i], b = storia[i + 1]; if (!b || a.t > t) return out.copy(a.q); return out.copy(a.q).slerp(qa.copy(b.q), (t - a.t) / Math.max(1, b.t - a.t));

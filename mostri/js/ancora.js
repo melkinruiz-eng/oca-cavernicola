@@ -36,4 +36,5 @@ export function aggancia(varchi, video, cam, velocita) {
     const f = fuoco(cam), d = v.t.length(), dist = Math.abs(Math.log(r.s)) > .07 ? Math.max(.6, Math.min(9, d / r.s)) : d; q.set((r.x - w / 2) / f, -(r.y - h / 2) / f, -1).applyQuaternion(cam.quaternion).normalize().multiplyScalar(d + (dist - d) * .3); q.sub(v.t).multiplyScalar(.45); (v.corr ||= new THREE.Vector3()).copy(q); }
 }
 // la correzione arriva dolce, senza scatti
-export function assesta(varchi, dt) { const k = Math.min(1, dt * 7); for (const v of varchi) if (v.corr) { q.copy(v.corr).multiplyScalar(k); v.corr.sub(q); v.t.add(q); v.pos.add(q); v.m.position.add(q); } }
+// i punti di una stanza mappata non si muovono da soli: gira e scorre la casa intera, un po' per volta, finche' vanno d'accordo
+export function assesta(varchi, dt, sposta) { const k = Math.min(1, dt * 7); for (const v of varchi) if (v.corr && v.casa) { q.copy(v.corr).multiplyScalar(k); v.corr.sub(q); const g = Math.atan2(v.t.x + q.x, v.t.z + q.z) - Math.atan2(v.t.x, v.t.z); sensori.giro -= .6 * Math.atan2(Math.sin(g), Math.cos(g)); sposta(-q.x * .4, -q.z * .4); } else if (v.corr) { q.copy(v.corr).multiplyScalar(k); v.corr.sub(q); v.t.add(q); v.pos.add(q); v.m.position.add(q); } }
