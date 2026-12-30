@@ -56,6 +56,7 @@ const V = {
   restituisce: () => [523, 784, 1047, 1568].forEach((f, i) => { nota(f, .12, { v: .2, tipo: 'triangle', w: i * .05 }); soffio(.03, { v: .2, f: 3000, w: i * .05 }); }),
   sparisce: p => { const u = uscita(p, .8); nota(380, .5, { v: .45, f2: 1500, tipo: 'sine', trema: 11, u }); soffio(.45, { v: .4, f: 700, f2: 4000, u }); }, riappare: p => { const u = uscita(p, .8); nota(1300, .4, { v: .45, f2: 420, tipo: 'sine', trema: 11, u }); },
   finta: p => { const u = uscita(p, .5); soffio(.35, { v: .9, f: 500, f2: 2200, u, a: .1 }); }, sdoppia: p => { const u = uscita(p, .6); nota(300, .1, { v: .7, f2: 900, tipo: 'sine', u }); nota(380, .12, { v: .7, f2: 1200, tipo: 'sine', u, w: .1 }); },
+  sfonda: p => { const u = uscita(p, 1.2); nota(110, .35, { v: 1, f2: 38, tipo: 'square', q: 500, u }); soffio(.5, { v: .9, f: 1500, f2: 180, tipo: 'lowpass', u }); for (let i = 0; i < 5; i++) soffio(.05, { v: .4, f: 1800 + Math.random() * 1800, u, w: .16 + i * .09 + Math.random() * .05, Q: 3 }); },
   ruggito: p => { const u = uscita(p, 2); nota(70, 1.4, { v: 1, f2: 42, tipo: 'sawtooth', q: 1100, trema: 23, u, a: .15 }); nota(105, 1.3, { v: .7, f2: 60, tipo: 'square', q: 700, trema: 17, u, a: .2 }); soffio(1.3, { v: .7, f: 500, f2: 250, u, a: .15, Q: 2 }); },
 };
 export const suona = (n, ...a) => { if (!A || muto || A.state !== 'running') return; V[n](...a); };

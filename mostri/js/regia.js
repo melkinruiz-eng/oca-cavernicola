@@ -1,6 +1,7 @@
 // La regia: chi arriva, da dove, con quale ritmo e con quale annuncio. Tutto lo stato sta dentro la partita P.
 import * as M from './mostri.js';
 import * as W from './mondo.js';
+import { CREPA } from './varchi.js';
 import { suona } from './suoni.js';
 import { annuncia, tempo } from './eventi.js';
 const ENTRA = [['greendemon', 1, 5], ['ghost', 1, 4], ['bat', 2, 4], ['crab', 3, 4], ['skull', 4, 4], ['alien', 5, 3], ['cthulhu', 6, 3], ['demon', 7, 3]]; // [chi, da quale ondata, quanto spesso]
@@ -31,7 +32,7 @@ function chiama(P, K, extra) {
     ang = P.lato + (Math.random() - .5) * .7; if (picco && P.resta % 2 && n > 1) ang = P.lato + (n === 2 ? Math.sign(giro(yaw - P.lato) || 1) * 1.7 : Math.PI + (Math.random() - .5) * .6); }
   const v = scegliVarco(T, ang, K.varchi, n, spia_?.pos), spalle = Math.abs(giro(angolo(v.pos) - yaw)) > 1.05, prima = T.capo ? 1.6 : spalle ? 1.6 : 1; let t = prima; if (spalle) for (const a of P.arrivi) if (a.spalle && Math.abs(a.t - t) < 1) t = a.t + 1;
   const spia = !extra && !spia_ && !T.capo && (primo && n === 1 || P.spie < 1 + n / 2 && Math.random() < .3) ? n === 1 ? 2.6 : 1.9 : 0; if (spia) P.spie++;
-  v.occupato = true; if (!v.fisso) { v.eta = -t; v.vita = 3 + t; } P.arrivi.push({ tipo, v, t, spalle, spia, vita: extra ? 0 : spia_?.vita || 0, extra: !!extra, piccolo: !!extra?.piccolo, polvere: 0 });
+  v.occupato = true; if (!v.fisso) { v.eta = CREPA - t; v.vita = 3 + t; } P.arrivi.push({ tipo, v, t, spalle, spia, vita: extra ? 0 : spia_?.vita || 0, extra: !!extra, piccolo: !!extra?.piccolo, polvere: 0 });
   const p = K.orecchio(v.pos), voce = Math.min(1.5, .95 / T.alt); if (T.capo) suona('ruggito', p); else if (spia_ && !extra) suona('passetti', K.orecchio(spia_.pos), p); else if (Math.random() < .25 && n > 1) suona('risatina', p, voce); else suona(v.tipo === 'muro' || v.tipo === 'porta' ? 'bussa' : 'passetti', p);
   annuncia('annuncio', { v, tipo, spalle, fra: t }); if (!extra) P.dopoSpia = null;
 }
