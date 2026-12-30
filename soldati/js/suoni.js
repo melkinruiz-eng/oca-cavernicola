@@ -1,0 +1,15 @@
+// Suoni fatti dal telefono, senza file
+let A = null, uscita = null, rumore = null;
+export function sveglia() { if (!A) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; A = new C(); uscita = A.createDynamicsCompressor(); uscita.connect(A.destination); rumore = A.createBuffer(1, A.sampleRate, A.sampleRate); const d = rumore.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } if (A.state !== 'running') A.resume(); }
+function soffio(v, dur, f, q, tipo, pan, f2, da = 0) { const s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(), t = A.currentTime + da; s.buffer = rumore; b.type = tipo; b.frequency.setValueAtTime(f, t); if (f2) b.frequency.exponentialRampToValueAtTime(f2, t + dur); b.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur); s.connect(b).connect(g); fine(g, pan); s.start(t, Math.random() * .4, dur + .05); }
+function tono(v, dur, f, f2, tipo, pan, da = 0) { const o = A.createOscillator(), g = A.createGain(), t = A.currentTime + da; o.type = tipo; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur); o.connect(g); fine(g, pan); o.start(t); o.stop(t + dur + .02); }
+function fine(g, pan) { if (A.createStereoPanner) { const p = A.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p).connect(uscita); } else g.connect(uscita); }
+const S = {
+  sparo(v, p) { soffio(.9 * v, .16, 5200, .4, 'lowpass', p, 500); soffio(.5 * v, .5, 900, .6, 'lowpass', p, 180); tono(.9 * v, .13, 170, 42, 'triangle', p); soffio(.16 * v, .05, 5200, 3, 'bandpass', p, 0, .05); },
+  mio(v, p) { soffio(.7 * v, .11, 6500, .5, 'lowpass', p, 700); tono(.7 * v, .1, 220, 55, 'triangle', p); soffio(.2 * v, .3, 700, .6, 'lowpass', p, 200); },
+  passo(v, p) { soffio(.3 * v, .09, 420, .8, 'lowpass', p, 140); soffio(.05 * v, .05, 2600, 1, 'bandpass', p); }, stoffa(v, p) { soffio(.1 * v, .35, 1800, .7, 'bandpass', p, 900); },
+  corpo(v, p) { soffio(.5 * v, .1, 900, .8, 'lowpass', p, 200); tono(.3 * v, .09, 130, 60, 'sine', p); }, elmo(v, p) { tono(.22 * v, .4, 2350, 2250, 'sine', p); tono(.16 * v, .28, 3710, 3600, 'sine', p); soffio(.4 * v, .05, 4000, 1, 'bandpass', p); },
+  cade(v, p) { soffio(.12 * v, .3, 1400, .7, 'bandpass', p, 600); }, tonfo(v, p) { tono(.8 * v, .22, 95, 34, 'sine', p); soffio(.45 * v, .25, 500, .6, 'lowpass', p, 120); }, ferro(v, p) { soffio(.35 * v, .09, 3300, 4, 'bandpass', p); tono(.1 * v, .16, 1480, 1300, 'square', p); },
+  radio(v, p) { tono(.05 * v, .07, 1250, 1240, 'square', p); soffio(.09 * v, .55, 1700, 2.5, 'bandpass', p, 1500, .08); tono(.05 * v, .06, 980, 970, 'square', p, .66); }, vuoto(v, p) { soffio(.15 * v, .03, 3500, 3, 'bandpass', p); }
+};
+export function suona(n, d = 1, pan = 0) { if (!A || A.state !== 'running') return; try { S[n]?.(Math.min(1, 1.6 / Math.max(1, d)), pan); } catch { /* si gioca anche senza suono */ } }
