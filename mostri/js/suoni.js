@@ -37,6 +37,9 @@ const V = {
   pugno: () => { soffio(.22, { v: .6, f: 400, f2: 1600, a: .06 }); nota(120, .2, { v: .8, f2: 45, tipo: 'sine', w: .06 }); }, bomba: () => { soffio(1.6, { v: 1, f: 900, f2: 60, tipo: 'lowpass' }); nota(90, 1.3, { v: 1, f2: 24, tipo: 'square', q: 300 }); },
   premio: () => [523, 659, 784, 1047].forEach((f, i) => nota(f, .35, { v: .2, w: i * .09 })), via: () => [196, 196, 294].forEach((f, i) => nota(f, .25, { v: .3, tipo: 'sawtooth', q: 1600, w: i * .16 })), fine: () => [392, 370, 349, 262].forEach((f, i) => nota(f, .5, { v: .25, w: i * .24, tipo: 'sawtooth', q: 1100 })),
   tasto: () => nota(660, .08, { v: .2, f2: 990, tipo: 'sine' }), cuore: () => { nota(58, .14, { v: .8, tipo: 'sine' }); nota(50, .18, { v: .6, tipo: 'sine', w: .2 }); }, buio: () => { nota(220, 1.3, { v: .35, f2: 40, tipo: 'sawtooth', q: 900 }); soffio(.08, { v: .5, f: 4000 }); },
+  // gioco in due
+  spedito: () => { soffio(.35, { v: .5, f: 500, f2: 3200, a: .05 }); nota(520, .3, { v: .22, f2: 1400, tipo: 'sine' }); }, arrivato: () => { nota(900, .3, { v: .4, f2: 180, tipo: 'sawtooth', q: 1800, trema: 14 }); soffio(.25, { v: .6, f: 700, f2: 200, tipo: 'lowpass', w: .22 }); },
+  bolla: () => { nota(500, .09, { v: .3, f2: 1500, tipo: 'sine' }); soffio(.05, { v: .25, f: 2600, w: .06 }); }, salvo: () => [523, 659, 880, 1047, 1319].forEach((f, i) => nota(f, .3, { v: .22, w: i * .07 })),
 };
 export const suona = (n, ...a) => { if (!A || muto || A.state !== 'running') return; V[n](...a); };
 // musica: un basso che incalza man mano che le ondate crescono
