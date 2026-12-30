@@ -31,7 +31,7 @@ function apri(P, o) {
 function chiudiPorta(p) { togli(porte, p); togli(bersagli, p); togli(segnali, p); { const P = C.P(); if (P?.arrivi) P.arrivi = P.arrivi.filter(a => a.v !== p.v); p.v.occupato = false; } if (!p.v.m.parent) return; tinta(p, 1, 0); p.v.m.scale.set(p.sx, p.sy, 1); if (p.mia) W.togliVarco(p.v); else p.v.m.visible = false; }
 const tinta = (p, q, luce) => { const u = p.v.pz?.uB.tinta; if (u) u.value.copy(ROSSO).lerp(VERDE, q).lerp(BIANCO, luce * .8); };
 function colpisciPorta(p, da) {
-  if (p.vita <= 0) return; p.vita -= da; p.scossa = 1; W.schizza(p.pos, 0xb6f000, 4, 1.6, .025); const P = C.P(); if (p.vita > 0) return;
+  if (p.vita <= 0) return; p.vita -= da; p.scossa = 1; C.P().bucato = true; W.schizza(p.pos, 0xb6f000, 4, 1.6, .025); const P = C.P(); if (p.vita > 0) return;
   W.schizza(p.pos, 0xb6f000, p.madre ? 90 : 36, p.madre ? 4 : 2.8, .05); suona('sigillo'); navigator.vibrate?.([30, 30, 60]); C.punti(p.madre ? 1500 : 300); chiudiPorta(p); fatti++; annuncia('varco-chiuso', { P, v: p.v, madre: !!p.madre });
   const resta = inTutto - fatti; if (resta) C.avviso('Varco chiuso!', resta === 1 ? 'Ne manca uno' : `Ne mancano ${resta}`, 1.4); else chiudiFase(P);
 }
@@ -60,7 +60,7 @@ const versoTesoro = m => tesoro.posato && m.ladro && m.stato === 'va';
 function ladri(dt) { // la pausa tiene fermi i mostri nel loro modulo; il cammino verso il forziere lo fa questo
   for (const m of M.vivi) { if (m.eta < .1 && m.visto !== m.varco) { m.visto = m.varco; m.ladro = m.T.capo || Math.random() < .75; m.morsoT = .5; if (m.T.capo) m.vita = m.max = 26; /* qui ha fretta: meno duro che nelle ondate */ } if (!versoTesoro(m)) continue; m.pausa = .5; if (m.dopo > 0) continue;
     const p = m.pos; v1.subVectors(tesoro.pos, p).setY(0); const d = v1.length(), arrivo = .42 + m.r * .7; if (d > arrivo) { v1.multiplyScalar(1 / d); const z = Math.sin(m.eta * 1.9 + m.fase) * Math.min(.7, m.T.zigzag || .25) * Math.min(1, d - arrivo); p.x += (v1.x * m.T.vel - v1.z * z) * dt; p.z += (v1.z * m.T.vel + v1.x * z) * dt; }
-    else if ((m.morsoT -= dt) <= 0) { m.morsoT = 1.25; M.anima(m, 'Bite_Front', true, 1.3); rosicchia(Math.min(6, m.T.danno * .34)); }
+    else if ((m.morsoT -= dt) <= 0) { m.morsoT = 1.25; M.anima(m, 'Bite_Front', true, 1.3); rosicchia(Math.min(4, m.T.danno * .22)); }
     if (m.T.vol != null) p.y += (W.PAV + .45 + m.T.alt * .4 - p.y) * Math.min(1, dt * 5) * Math.max(0, 1 - d / 2.2); }
 }
 function rosicchia(n) { const P = C.P(); if (P.chiusa || C.stato() !== 'gioco') return; tesoro.vita = Math.max(0, tesoro.vita - n); tesoro.scossa = 1; v1.copy(tesoro.pos).y += .4; W.schizza(v1, O, 6, 2.2, .022); suona('monete', C.orecchio(tesoro.pos)); if (tesoro.avvisoT <= 0) { tesoro.avvisoT = 7; C.avviso('Ti mangiano il tesoro!', '', 1.3); } annuncia('tesoro', { vita: tesoro.vita, P }); if (tesoro.vita <= 0) { P.perche = 'Il forziere è vuoto. Uno di loro ha fatto pure il ruttino.'; C.perso(); } }
@@ -75,40 +75,40 @@ function spegniLampada() { if (!lampada) return; togli(bersagli, lampada); togli
 // --- le tre missioni. ritmo = secondi tra un mostro e l'altro, liv = ondata equivalente
 const DURATE = [50, 60, 70];
 const M3 = {
-  varchi: { nome: 'Chiudi i varchi', breve: 'I mostri escono da buchi nei muri. Spara ai buchi finché si chiudono.', liv: [1, 2, 3], ritmo: [4, 3.8, 3.2], stelle: ['Chiudi tutti i varchi', 'Finisci con metà vita', 'Finisci in meno di 4 minuti'],
-    sacchi: [['greendemon', 'greendemon', 'ghost'], ['greendemon', 'greendemon', 'ghost', 'bat', 'crab'], ['ghost', 'bat', 'bat', 'crab', 'skull', 'alien']], titoli: [['Chiudi il varco!', 'Spara al buco verde e ai mostri che ne escono'], ['Si riaprono!', 'Tre varchi da chiudere'], ['Ultimo assalto', 'Tre varchi, poi il varco madre']],
-    fase(P, f) { for (const v of C.varchi()) v.m.visible = false; attese = [[14, 14], [16, 16, 16], [18, 18, 18, 50]][f].map((vita, i) => ({ vita, madre: f === 2 && i === 3 })); fatti = 0; inTutto = attese.length; P.coda = ['greendemon', 'greendemon']; },
-    passo(P, dt) { const max = P.fase === 1 ? 1 : 2; if (!P.chiusa && attese.length && porte.length < max && !(attese[0].madre && porte.length)) apri(P, attese.shift()); if (!P.chiusa && P.coda.length < 4) P.coda.push(caso(this.sacchi[P.fase - 1]));
+  varchi: { nome: 'Chiudi i varchi', breve: 'I mostri escono da buchi nei muri. Spara ai buchi finché si chiudono.', liv: [1, 2, 3], ritmo: [4, 3.8, 3.2], stelle: ['Chiudi tutti i varchi', 'Finisci con tre quarti di vita', 'Finisci in meno di 2 minuti e mezzo'],
+    sacchi: [['greendemon', 'greendemon', 'ghost'], ['greendemon', 'greendemon', 'ghost', 'bat', 'crab'], ['ghost', 'bat', 'bat', 'crab', 'skull', 'alien', 'demon']], titoli: [['Chiudi il varco!', 'Spara al buco verde e ai mostri che ne escono'], ['Si riaprono!', 'Tre varchi da chiudere'], ['Ultimo assalto', 'Tre varchi, poi il varco madre']],
+    fase(P, f) { for (const v of C.varchi()) v.m.visible = false; attese = [[18, 18], [30, 30, 30], [36, 36, 36, 110]][f].map((vita, i) => ({ vita, madre: f === 2 && i === 3 })); fatti = 0; inTutto = attese.length; P.coda = ['greendemon', 'greendemon']; },
+    passo(P, dt) { const max = P.fase === 1 ? 1 : 2; if (!P.bucato && P.gioco > 7) { P.bucato = true; C.avviso('Spara anche al buco!', 'A forza di colpi si chiude', 2.6); } if (!P.chiusa && attese.length && porte.length < max && !(attese[0].madre && porte.length)) apri(P, attese.shift()); if (!P.chiusa && P.coda.length < 4) P.coda.push(caso(this.sacchi[P.fase - 1]));
       for (const p of porte) { p.v.pronto = Math.max(0, (p.v.pronto || 0) - dt); p.scossa = Math.max(0, p.scossa - dt * 5); const q = p.vita / p.max, k = (.62 + .38 * q) * (1 + p.scossa * .07); p.v.m.scale.set(p.sx * k, p.sy * k, 1); tinta(p, q, p.scossa); } },
     ritmoOra: () => porte.some(p => p.madre) ? 2.1 : 0,
     dove() { let b = null; for (const p of porte) if (!b || (p.v.pronto || 0) + Math.random() * .3 < (b.v.pronto || 0)) b = p; return b?.v; },
     testo(P) { const p = porte[0]; return [porte.some(x => x.madre) ? 'Chiudi il varco madre' : `Chiudi i varchi: ${fatti} di ${inTutto}`, (fatti + (p ? 1 - Math.max(0, p.vita) / p.max : 0)) / inTutto]; },
-    quanteStelle: P => 1 + (P.vita >= P.max / 2) + (P.gioco < 240), mancava: () => inTutto - fatti === 1 ? 'Mancava un solo varco!' : `Mancavano ${inTutto - fatti} varchi.`, vittoria: 'Casa sigillata!', consiglio: 'Prima il mostro più vicino, poi il varco: chi ti salta addosso ti fa perdere la serie.' },
-  tesoro: { nome: 'Proteggi il tesoro', breve: 'Metti il forziere sul pavimento e tieni lontani i ladri a tentacoli.', liv: [2, 3, 4], ritmo: [3.1, 2.9, 2.8], stelle: ['Salva il forziere', 'Salvane almeno metà', 'Salvane almeno l\'80%'],
-    sacchi: [['greendemon', 'greendemon', 'ghost', 'crab'], ['greendemon', 'crab', 'crab', 'skull', 'alien'], ['crab', 'skull', 'alien', 'ghost', 'greendemon', 'greendemon']], titoli: [['Arrivano i ladri!', 'Fermali prima che tocchino il forziere'], ['Hanno chiamato i cugini', 'Tieni d\'occhio la freccia d\'oro'], ['Il capo ha fame', 'Resisti: arriva il Ciclope']],
-    fase(P, f) { P.coda = Array.from({ length: [13, 17, 16][f] }, () => caso(this.sacchi[f])); if (f === 0) { P.coda[0] = 'greendemon'; tesoro.vita = tesoro.max; } else tesoro.vita = Math.min(tesoro.max, tesoro.vita + 15); if (f === 2) P.coda.splice(8, 0, 'cyclops'); P.tot = P.coda.length; },
+    quanteStelle: P => 1 + (P.vita >= P.max * .75) + (P.gioco < 150), mancava: () => inTutto - fatti === 1 ? 'Mancava un solo varco!' : `Mancavano ${inTutto - fatti} varchi.`, vittoria: 'Casa sigillata!', consiglio: 'Prima il mostro più vicino, poi il varco: chi ti salta addosso ti fa perdere la serie.' },
+  tesoro: { nome: 'Proteggi il tesoro', breve: 'Metti il forziere sul pavimento e tieni lontani i ladri.', liv: [2, 3, 4], ritmo: [4.6, 4, 3.2], stelle: ['Salva il forziere', 'Salvane almeno metà', 'Salvane almeno l\'80%'],
+    sacchi: [['greendemon', 'greendemon', 'ghost', 'crab'], ['greendemon', 'crab', 'crab', 'skull', 'alien'], ['crab', 'skull', 'alien', 'ghost', 'cthulhu', 'greendemon', 'greendemon']], titoli: [['Arrivano i ladri!', 'Fermali prima che tocchino il forziere'], ['Hanno chiamato i cugini', 'Tieni d\'occhio la freccia d\'oro'], ['Il capo ha fame', 'Resisti: arriva il Ciclope']],
+    fase(P, f) { P.coda = Array.from({ length: [8, 12, 15][f] }, () => caso(this.sacchi[f])); if (f === 0) { P.coda[0] = 'greendemon'; tesoro.vita = tesoro.max; } else tesoro.vita = Math.min(tesoro.max, tesoro.vita + 15); if (f === 2) P.coda.splice(8, 0, 'cyclops'); P.tot = P.coda.length; },
     passo(P, dt) { ladri(dt * tempo.scala); tesoro.avvisoT -= dt; tesoro.scossa = Math.max(0, tesoro.scossa - dt * 3); const s = tesoro.scossa, q = tesoro.vita / tesoro.max; tesoro.cassa.rotation.z = Math.sin(P.gioco * 45) * .06 * s; tesoro.oro.scale.set(.4 + .6 * q, .05 + .95 * q, .4 + .6 * q); tesoro.cerchio.material.color.setHex(q < .35 ? 0xff4a2e : O); tesoro.cerchio.scale.setScalar(1 + .05 * Math.sin(P.gioco * 4)); if (!segnali.includes(tesoro)) segnali.push(tesoro); },
     dopo() { for (const m of M.vivi) if (versoTesoro(m)) m.g.rotation.y = Math.atan2(tesoro.pos.x - m.pos.x, tesoro.pos.z - m.pos.z); },
     dove(T) { const L = C.varchi().filter(v => !v.pronto && Math.hypot(v.pos.x, v.pos.z) > 1.2 && Math.hypot(v.pos.x, v.pos.z) < 7 && v.pos.distanceTo(tesoro.pos) > 1.4); if (L.length && !T.capo && Math.random() < .7) return caso(L); let d; for (let i = 0; i < 10; i++) { d = W.varcoACaso(Math.random() * 6.28, T.capo ? 'pavimento' : caso(['muro', 'muro', 'pavimento', 'soffitto'])); if (Math.hypot(d.pos.x - tesoro.pos.x, d.pos.z - tesoro.pos.z) > 2.1) break; } return d; },
-    testo: P => [`Tesoro al ${Math.ceil(tesoro.vita)}%, ladri: ${P.coda.length + M.vivi.filter(m => m.stato !== 'muore').length}`, tesoro.vita / tesoro.max],
+    testo: P => [`Tesoro al ${Math.ceil(tesoro.vita)}%, ladri: ${P.coda.length + M.vivi.filter(m => m.stato !== 'muore' && !m.T.piccolo).length}`, tesoro.vita / tesoro.max],
     quanteStelle: () => 1 + (tesoro.vita >= 50) + (tesoro.vita >= 80), mancava: P => { const n = P.coda.length + M.vivi.length; return P.fase < 3 ? `Eri alla fase ${P.fase} di 3.` : n > 1 ? `Restavano ${n < 7 ? 'solo ' : ''}${n} ladri${n < 7 ? '!' : '.'}` : 'Ne restava uno solo!'; }, vittoria: 'Tesoro salvo!', persa: 'Tesoro rubato!', consiglio: 'Mettiti tra il forziere e la porta: i ladri li vedi arrivare tutti.' },
-  buio: { nome: 'Resisti al buio', breve: 'Qualcuno ha spento la luce. Resisti tre minuti con una torcia che si scarica.', liv: [3, 4, 5], ritmo: [3.2, 2.8, 2.4], stelle: ['Resisti fino all\'alba', 'Finisci con metà vita', 'Prendi 8 lampadine'],
+  buio: { nome: 'Resisti al buio', breve: 'Qualcuno ha spento la luce. Resisti tre minuti con una torcia che si scarica.', liv: [2, 4, 5], ritmo: [4.4, 3.2, 2.6], stelle: ['Resisti fino all\'alba', 'Finisci con metà vita', 'Prendi 8 lampadine'],
     sacchi: [['ghost', 'ghost', 'bat', 'greendemon'], ['ghost', 'bat', 'skull', 'crab'], ['skull', 'cthulhu', 'demon', 'crab', 'ghost']], titoli: [['Salta la corrente', 'Le lampadine ricaricano la torcia'], ['Ancora buio', 'Il radar vede quello che tu non vedi'], ['Manca poco all\'alba', 'Settanta secondi, poi torna la luce']],
-    fase(P, f) { P.resta = DURATE[f]; P.torcia = 1; torcia(1); prossima = f ? 5 : 9; P.coda = [caso(this.sacchi[f]), caso(this.sacchi[f])]; P.buio = true; suona('buio'); velo.style.opacity = 1; },
-    passo(P, dt) { if (P.chiusa) return; P.resta -= dt; P.torcia = Math.max(0, P.torcia - dt / 34); torcia(P.torcia); if (P.coda.length < 4) P.coda.push(caso(this.sacchi[P.fase - 1])); if (P.fase === 3 && P.resta < 15 && !P.furia) { P.furia = true; C.avviso('Arrivano tutti!', 'Quindici secondi', 1.8); }
+    fase(P, f) { P.secondi = DURATE[f]; P.torcia = 1; torcia(1); prossima = f ? 5 : 9; P.coda = [caso(this.sacchi[f]), caso(this.sacchi[f])]; P.buio = true; suona('buio'); velo.style.opacity = 1; },
+    passo(P, dt) { if (P.chiusa) return; P.secondi -= dt; P.torcia = Math.max(0, P.torcia - dt / 34); torcia(P.torcia); if (P.coda.length < 4) P.coda.push(caso(this.sacchi[P.fase - 1])); if (P.fase === 3 && P.secondi < 15 && !P.furia) { P.furia = true; C.avviso('Arrivano tutti!', 'Quindici secondi', 1.8); }
       if (lampada) { lampada.eta += dt; lampada.pos.y = lampada.y + Math.sin(lampada.eta * 2.2) * .07; if ((lampada.vita -= dt) <= 0) spegniLampada(); } else if ((prossima -= dt) <= 0) accendiLampada(P);
-      if (P.resta <= 0) { P.resta = 0; spegniLampada(); P.buio = false; velo.style.opacity = 0; torcia(1); chiudiFase(P); if (P.fase === 3) C.avviso('È l\'alba!', 'La luce li fa sciogliere', 2); } },
-    ritmoOra: P => P.furia ? 1.2 : 0, testo: P => [`La luce torna tra ${minuti(Math.ceil(P.resta))}`, 1 - P.resta / DURATE[P.fase - 1]], secondo: P => [`Torcia ${Math.round(P.torcia * 100)}%`, P.torcia],
-    quanteStelle: P => 1 + (P.vita >= P.max / 2) + ((P.lampade || 0) >= 8), mancava: P => { const s = Math.ceil(P.resta + DURATE.slice(P.fase).reduce((a, b) => a + b, 0)); return s < 60 ? `Mancavano solo ${s} secondi all'alba!` : `L'alba era tra ${minuti(s)}.`; }, vittoria: 'Buongiorno!', consiglio: 'Con le cuffie li senti arrivare: girati verso il rumore.' },
+      if (P.secondi <= 0) { P.secondi = 0; spegniLampada(); P.buio = false; velo.style.opacity = 0; torcia(1); chiudiFase(P); if (P.fase === 3) C.avviso('È l\'alba!', 'La luce li fa sciogliere', 2); } },
+    ritmoOra: P => P.furia ? 1.2 : 0, testo: P => [`La luce torna tra ${minuti(Math.ceil(P.secondi))}`, 1 - P.secondi / DURATE[P.fase - 1]], secondo: P => [`Torcia ${Math.round(P.torcia * 100)}%`, P.torcia],
+    quanteStelle: P => 1 + (P.vita >= P.max / 2) + ((P.lampade || 0) >= 8), mancava: P => { const s = Math.ceil(P.secondi + DURATE.slice(P.fase).reduce((a, b) => a + b, 0)); return s < 60 ? `Mancavano solo ${s} secondi all'alba!` : `L'alba era tra ${minuti(s)}.`; }, vittoria: 'Buongiorno!', consiglio: 'Con le cuffie li senti arrivare: girati verso il rumore.' },
 };
-export const MISSIONI = { ...M3, infinita: { nome: 'Senza fine', breve: 'Ondate sempre più grosse, un gigante ogni cinque. Fin dove arrivi?', stelle: ['Supera l\'ondata 5', 'Supera l\'ondata 10', 'Supera l\'ondata 15'], consiglio: 'Il fucile a pompa si prende dall\'ondata 2: colpisce tutto il gruppo insieme.' } };
-export const SOGLIE = [5, 10, 15], stelleInfinita = superate => SOGLIE.filter(s => superate >= s).length;
+export const MISSIONI = { ...M3, infinita: { nome: 'Senza fine', breve: 'Ondate sempre più grosse, un gigante ogni cinque. Fin dove arrivi?', stelle: ['Supera l\'ondata 4', 'Supera l\'ondata 7', 'Supera l\'ondata 10'], consiglio: 'Il fucile a pompa si prende dall\'ondata 2: colpisce tutto il gruppo insieme.' } };
+export const SOGLIE = [4, 7, 10], stelleInfinita = superate => SOGLIE.filter(s => superate >= s).length;
 export const FASI = 3;
 
 // --- quello che chiama main.js
 export function pulisci() { while (porte.length) chiudiPorta(porte[0]); attese = []; spegniLampada(); bersagli.length = segnali.length = 0; torcia(1); for (const m of M.vivi) m.ladro = false; }
 export function buttaTesoro() { if (tesoro) { W.scena.remove(tesoro.m); tesoro.posato = false; } }
-export function iniziaFase(P) { const K = P.mis, f = P.fase++; P.chiusa = false; P.ondata = K.liv[f]; P.buio = false; K.fase(P, f); P.tot = P.coda.length; return K.titoli[f]; }
+export function iniziaFase(P) { const K = P.mis, f = P.fase++; P.chiusa = false; if (f) P.vita = Math.min(P.max, P.vita + 25); P.ondata = K.liv[f]; P.buio = false; K.fase(P, f); P.tot = P.coda.length; return K.titoli[f]; }
 export function passo(P, dt) { // prima dei mostri
   P.gioco = (P.gioco || 0) + dt; const K = P.mis; if (!K) return; K.passo(P, dt);
 }
@@ -123,12 +123,12 @@ export function scorri() { const s = W.stanza.position, x = s.x - casa.x, z = s.
 export const conSeme = (testo, f) => { let h = 1779033703; for (let i = 0; i < testo.length; i++) { h = Math.imul(h ^ testo.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } const vera = Math.random; Math.random = () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; try { return f(); } finally { Math.random = vera; } };
 export const ONDATE_SFIDA = 5;
 const REGOLE = [
-  { nome: 'Tre colpi in canna', cosa: 'Il caricatore tiene tre colpi, ma ognuno vale il triplo.', fa: P => { P.cari = .25; P.danno *= 3; P.ricVel = 1.5; P.colpi.pistola = 3; } },
-  { nome: 'Pugile di casa', cosa: 'La pistola fa il solletico, il pugno stende chiunque.', fa: P => { P.forza.pistola = .4; P.pugno = 8; P.pugnoOgni = .7; } },
+  { nome: 'Tre colpi in canna', cosa: 'Il caricatore tiene tre colpi, ma ognuno vale il triplo.', vieta: ['Mitra', 'Fucile a pompa', 'Caricatore grande'], fa: P => { P.cari = .25; P.danno *= 3; P.ricVel = 1.5; P.colpi.pistola = 3; } },
+  { nome: 'Pugile di casa', cosa: 'La pistola fa il solletico, il pugno stende chiunque.', vieta: ['Mitra', 'Fucile a pompa'], fa: P => { P.forza.pistola = .4; P.pugno = 8; P.pugnoOgni = .7; } },
   { nome: 'Bolletta non pagata', cosa: 'Si gioca tutto al buio, con danno e vita da eroe.', buio: true, fa: P => { P.danno *= 1.4; P.vita = P.max += 40; } },
-  { nome: 'Solo roba che vola', cosa: 'Niente zampe oggi: arrivano tutti dall\'alto.', sacco: ['bat', 'bat', 'ghost', 'ghost', 'skull', 'cthulhu'], fa: () => {} },
+  { nome: 'Solo roba che vola', cosa: 'Niente zampe oggi: arrivano tutti dall\'alto.', capo: 'yellowdragon', sacco: ['bat', 'bat', 'ghost', 'ghost', 'skull', 'cthulhu'], fa: () => {} },
   { nome: 'Giocatore di cristallo', cosa: 'Hai pochissima vita, ma danno e punti raddoppiano.', fa: P => { P.vita = P.max = 35; P.danno *= 2; P.moltiplica = 2; } },
-  { nome: 'Mitra impazzito', cosa: 'Mitra senza ricarica, contro mostri dalla pelle dura.', duri: 1.7, fa: P => { if (!P.armi.includes('mitra')) P.armi.push('mitra'); P.arma = 'mitra'; }, passo: P => { P.colpi.mitra = 45; } },
+  { nome: 'Mitra impazzito', cosa: 'Mitra senza ricarica, contro mostri dalla pelle dura.', vieta: ['Caricatore grande', 'Mani svelte'], duri: 1.7, fa: P => { if (!P.armi.includes('mitra')) P.armi.push('mitra'); P.arma = 'mitra'; }, passo: P => { P.colpi.mitra = 45; } },
   { nome: 'Festa dei granchi', cosa: 'Quasi solo granchi. Camminano di lato e non chiedono scusa.', sacco: ['crab', 'crab', 'crab', 'crab', 'greendemon', 'alien'], fa: P => { P.bombe += 2; } },
 ];
 export function sfidaDi(data) { const [a, m, g] = data.split('-').map(Number); return { data, regola: REGOLE[(Math.floor(Date.UTC(a, m - 1, g) / 864e5) % REGOLE.length + REGOLE.length) % REGOLE.length] }; }

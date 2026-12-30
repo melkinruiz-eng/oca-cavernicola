@@ -18,7 +18,7 @@ export const TIPI = {
   cthulhu: { nome: 'Tentacolone', alt: .8, vol: 0, vita: 4, vel: .8, danno: 11, punti: 240, tinta: 0x4f9a6a, verso: 'spettro', spara: 3.4, resta: 2.4, debole: .1, dritto: 'Sputa da lontano: mira agli occhi' },
   demon: { nome: 'Diavolaccio', alt: 1.15, vita: 6, vel: 1.15, danno: 16, punti: 280, tinta: 0xff4fb8, verso: 'ringhio', debole: -.2, dritto: 'Para i colpi: aspetta la bocca o dagli un pugno' },
   cyclops: { nome: 'Ciclope', alt: 1.75, vita: 45, vel: .55, danno: 20, punti: 2500, tinta: 0xe0a05a, verso: 'gigante', capo: true, spara: 4, debole: .08, dritto: 'Mira all\'occhio!' },
-  yellowdragon: { nome: 'Drago', alt: 1.35, vol: .1, vita: 60, vel: .7, danno: 20, punti: 4000, tinta: 0xd9ac27, verso: 'gigante', capo: true, spara: 2.2, resta: 2.6, debole: 0, dritto: 'Quando si gonfia, mira alla bocca' },
+  yellowdragon: { nome: 'Drago', alt: 1.35, vol: .1, vita: 50, vel: .7, danno: 20, punti: 4000, tinta: 0xd9ac27, verso: 'gigante', capo: true, spara: 2.2, resta: 2.6, debole: 0, dritto: 'Quando si gonfia, mira alla bocca' },
 };
 const CARTE = {}, riserva = {}, C = new THREE.Vector3(), D = new THREE.Vector3(), LATO = new THREE.Vector3(), PD = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 export const vivi = [], palle = [];

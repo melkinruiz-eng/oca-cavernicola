@@ -13,16 +13,16 @@ const barra = q => { const i = el('i'); i.style.width = Math.max(0, Math.min(1, 
 
 // --- album: che cosa si dice di ognuno
 const VOCI = {
-  greendemon: ['Dice di essere cattivissimo. Poi inciampa nel tappeto.', 'Va dritto e non schiva. Mira alla testa e basta.'],
-  ghost: ['Si è lavato a novanta gradi e adesso è un po\' ristretto.', 'Quando sbiadisce c\'è ancora: spara dov\'era.'],
+  greendemon: ['Dice di essere cattivissimo. Poi inciampa nel tappeto.', 'Colpito, si fa in due. Beccalo mentre spia e resta uno solo.'],
+  ghost: ['Si è lavato a novanta gradi e adesso è un po\' ristretto.', 'Se lo fissi svanisce e ricompare di lato. Spara subito.'],
   bat: ['Dorme a testa in giù e poi si lamenta del mal di testa.', 'Un colpo basta. Aspetta che finisca la curva.'],
-  crab: ['Cammina di lato perché davanti ha litigato con tutti.', 'Spara un po\' avanti, dalla parte in cui sta andando.'],
-  skull: ['Ha perso il corpo alle carte. Vuole la rivincita.', 'È il più veloce di tutti: sparagli per primo.'],
-  alien: ['Tre pianeti visitati, nessuna recensione positiva.', 'I suoi sputi si possono colpire in volo.'],
-  cthulhu: ['Otto tentacoli e non trova mai le chiavi di casa.', 'Resta lontano e sputa: vai a cercarlo tu.'],
-  demon: ['Fa paura a tutti tranne che a sua nonna.', 'Quando diventa rosso sta per saltare: colpiscilo lì e si ferma.'],
-  cyclops: ['Un occhio solo, ma vede benissimo che cosa c\'è in frigo.', 'Lento e grosso. Tieni una bomba e il fucile per lui.'],
-  yellowdragon: ['Ha smesso di fumare tre volte.', 'Colpisci prima le palle di fuoco, poi lui.'],
+  crab: ['Cammina di lato perché davanti ha litigato con tutti.', 'Ti ruba metà dei colpi e scappa. Fermalo e riavrai il caricatore pieno.'],
+  skull: ['Ha perso il corpo alle carte. Vuole la rivincita.', 'Fa finta di saltarti addosso, poi ride. Spara mentre ride: vale triplo.'],
+  alien: ['Tre pianeti visitati, nessuna recensione positiva.', 'Quando si gonfia mira alla bocca. Gli sputi si colpiscono in volo.'],
+  cthulhu: ['Otto tentacoli e non trova mai le chiavi di casa.', 'Sputa da lontano: mira agli occhi quando si gonfia.'],
+  demon: ['Fa paura a tutti tranne che a sua nonna.', 'Para tutto col coperchio. Aspetta la bocca aperta o dagli un pugno.'],
+  cyclops: ['Un occhio solo, ma vede benissimo che cosa c\'è in frigo.', 'Mira all\'occhio. Dopo il morso resta senza fiato: è il momento.'],
+  yellowdragon: ['Ha smesso di fumare tre volte.', 'Quando si gonfia, mira alla bocca. Le palle si colpiscono in volo.'],
 };
 const voce = t => VOCI[t] || ['Nessuno sa da dove venga. Nemmeno lui.', 'Colpiscilo finché non smette.'], quale = {}; let studio = null;
 const tipi = () => Object.keys(M.TIPI), scoperti = () => tipi().filter(t => dati.album[t]).length;

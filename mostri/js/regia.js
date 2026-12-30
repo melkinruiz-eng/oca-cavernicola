@@ -56,7 +56,7 @@ export function passo(P, dt, K) {
   dt *= tempo.scala; for (let i = P.arrivi.length; i--;) { const a = P.arrivi[i]; a.t -= dt; if ((a.polvere -= dt) <= 0) { a.polvere = .28; W.schizza(a.v.pos, a.v.fisso ? 0xb6f000 : 0xb8ad9c, 3, 1.1, .016); } if (a.t <= 0) { P.arrivi.splice(i, 1); nato(P, K, a); } }
   let vivi = 0, capo = false; for (const m of M.vivi) if (m.stato !== 'muore') { vivi++; capo ||= !!m.T.capo; } const arrivi = P.arrivi.length, fuoriCoda = P.arrivi.filter(a => a.extra).length, restano = P.coda.length - (arrivi - fuoriCoda), n = P.ondata; P.attesa -= dt;
   if (restano > 0) {
-    if (!vivi && !arrivi && P.nati) P.attesa = Math.min(P.attesa, P.fiato || P.mis ? .8 : .15); // campo vuoto: non si aspetta
+    if (!vivi && !arrivi && P.nati) P.attesa = Math.min(P.attesa, P.mis ? .3 : P.fiato ? .8 : .15); // campo vuoto: non si aspetta
     const inizio = P.resta === grande(n, P.gruppo) || !P.nati, posto = vivi + arrivi < (capo ? 3 : Math.min(7, 2 + Math.ceil(n / 2)));
     if (P.attesa <= 0 && posto && !(P.fiato && inizio && vivi > 1 && P.attesa > -7)) { K.seme(() => chiama(P, K)); const r = K.ritmo(); if (r) { P.attesa = r; P.resta = 1; P.fiato = false; } else if (--P.resta > 0) { P.attesa = .75; P.fiato = false; } else { const picco = P.gruppo % 3 === 2; P.gruppo++; P.resta = grande(n, P.gruppo); P.lato = null; P.fiato = picco; P.attesa = picco ? 2 : Math.max(1, 2.8 - n * .2); } }
     return false;

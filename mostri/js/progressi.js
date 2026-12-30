@@ -6,7 +6,7 @@ const tabella = o => { const r = {}; if (o && typeof o === 'object') for (const 
 function leggi() {
   let r = null; try { r = JSON.parse(localStorage.getItem(CHIAVE)); } catch { /* memoria chiusa o rovinata: si riparte */ } if (!r || typeof r !== 'object') r = {};
   const s = r.sfida && typeof r.sfida === 'object' && typeof r.sfida.data === 'string' ? { data: r.sfida.data, punti: num(r.sfida.punti), ondata: num(r.sfida.ondata) } : null;
-  const st = tabella(r.stelle), arrivo = [5, 10, 15].filter(x => num(r.ondata) > x).length; if (arrivo > (st.infinita || 0)) st.infinita = arrivo; // il vecchio record vale le sue stelle
+  const st = tabella(r.stelle), arrivo = [4, 7, 10].filter(x => num(r.ondata) > x).length; if (arrivo > (st.infinita || 0)) st.infinita = arrivo; // il vecchio record vale le sue stelle
   return { punti: num(r.punti), ondata: num(r.ondata), monete: num(r.monete), partite: num(r.partite), sfide: num(r.sfide), stelle: st, perse: tabella(r.perse), officina: tabella(r.officina), album: tabella(r.album), sfida: s };
 }
 export const dati = leggi();
@@ -22,14 +22,14 @@ export const stelleTotali = () => ORDINE.reduce((s, id) => s + (dati.stelle[id] 
 
 // --- officina: solo monete guadagnate giocando
 export const OFFICINA = {
-  pistola: { nome: 'Pistola più cattiva', cosa: 'Danno della pistola +20%', costi: [40, 80, 140], fa: (P, l) => { P.forza.pistola = 1 + .2 * l; } },
-  cuore: { nome: 'Cuore grande', cosa: '15 punti vita in più', costi: [50, 90, 150], fa: (P, l) => { P.vita = P.max += 15 * l; } },
-  guanti: { nome: 'Guantoni', cosa: 'Il pugno fa più male e torna prima', costi: [30, 60, 100], fa: (P, l) => { P.pugno = 1 + l; P.pugnoOgni = 1.6 - .25 * l; } },
-  caricatore: { nome: 'Tasche profonde', cosa: 'Caricatori +15%', costi: [40, 80, 130], fa: (P, l) => { P.cari = 1 + .15 * l; } },
-  mitra: { nome: 'Mitra oliato', cosa: 'Danno del mitra +15%', costi: [50, 90, 150], fa: (P, l) => { P.forza.mitra = 1 + .15 * l; } },
-  fucile: { nome: 'Fucile a pompa XL', cosa: 'Danno del fucile +15%', costi: [50, 90, 150], fa: (P, l) => { P.forza.fucile = 1 + .15 * l; } },
-  bomba: { nome: 'Bomba di scorta', cosa: 'Una bomba in più a ogni partita', costi: [70, 140], fa: (P, l) => { P.bombe += l; } },
-  zaino: { nome: 'Mitra nello zaino', cosa: 'Cominci ogni partita già col mitra', costi: [150], fa: P => { P.armi.push('mitra'); } },
+  pistola: { nome: 'Pistola più cattiva', cosa: 'Danno della pistola +20%', costi: [40, 90, 190], fa: (P, l) => { P.forza.pistola = 1 + .2 * l; } },
+  cuore: { nome: 'Cuore grande', cosa: '15 punti vita in più', costi: [50, 100, 200], fa: (P, l) => { P.vita = P.max += 15 * l; } },
+  guanti: { nome: 'Guantoni', cosa: 'Il pugno fa più male e torna prima', costi: [30, 70, 140], fa: (P, l) => { P.pugno = 1 + l; P.pugnoOgni = 1.6 - .25 * l; } },
+  caricatore: { nome: 'Tasche profonde', cosa: 'Caricatori +15%', costi: [40, 90, 170], fa: (P, l) => { P.cari = 1 + .15 * l; } },
+  mitra: { nome: 'Mitra oliato', cosa: 'Danno del mitra +15%', costi: [50, 100, 200], fa: (P, l) => { P.forza.mitra = 1 + .15 * l; } },
+  fucile: { nome: 'Fucile a pompa XL', cosa: 'Danno del fucile +15%', costi: [50, 100, 200], fa: (P, l) => { P.forza.fucile = 1 + .15 * l; } },
+  bomba: { nome: 'Bomba di scorta', cosa: 'Una bomba in più a ogni partita', costi: [70, 180], fa: (P, l) => { P.bombe += l; } },
+  zaino: { nome: 'Mitra nello zaino', cosa: 'Cominci ogni partita già col mitra', costi: [200], fa: P => { P.armi.push('mitra'); } },
 };
 export const livello = k => Math.min(dati.officina[k] || 0, OFFICINA[k].costi.length);
 export const costo = k => OFFICINA[k].costi[livello(k)]; // niente = gia' al massimo
@@ -58,7 +58,7 @@ export function chiudi(P, { id, vinta, stelle }) {
   if (id === 'sfida') { if (P.sfida.vale) { segnaSfida(P); guadagna(P, VALE.sfida); } }
   else {
     const prima = dati.stelle[id] || 0; if (stelle > prima) { dati.stelle[id] = stelle; guadagna(P, (stelle - prima) * VALE.stella); }
-    if (vinta) guadagna(P, VALE.vittoria); else if (!prima) dati.perse[id] = (dati.perse[id] || 0) + 1;
+    if (vinta) guadagna(P, prima > 2 ? 10 : VALE.vittoria); else if (!prima) dati.perse[id] = (dati.perse[id] || 0) + 1;
     if (id === 'infinita' && P.punti > dati.punti) { dati.punti = P.punti; dati.ondata = P.ondata; if (primaRec) novita.push({ che: 'record', testo: 'Nuovo record!' }); }
   }
   dati.partite++; if (dati.partite === 1 && !primaRec && dati.monete < VALE.benvenuto) guadagna(P, VALE.benvenuto - dati.monete);
