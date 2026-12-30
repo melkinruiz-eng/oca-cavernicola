@@ -4,16 +4,17 @@ import { GLTFLoader } from '../../lib/three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from '../../lib/three/examples/jsm/utils/SkeletonUtils.js';
 import { scena, nuovaOmbra, nuovoVarco, togliVarco, schizza, PAV, TLUCE } from './mondo.js';
 import { suona } from './suoni.js';
+import { materialeMostro } from './materiali.js';
 // alt = altezza in metri, vol = quota di volo (niente = cammina), vel = metri al secondo, spara = ogni quanti secondi
 export const TIPI = {
   greendemon: { nome: 'Cornino', alt: .95, vita: 2, vel: .85, danno: 9, punti: 100, tinta: 0x2fae72, verso: 'ringhio' },
   ghost: { nome: 'Lenzuolo', alt: .85, vol: -.45, vita: 2, vel: .8, danno: 8, punti: 120, tinta: 0xe8eef0, verso: 'spettro', svanisce: true },
   bat: { nome: 'Pipistrello', alt: .5, vol: .1, vita: 1, vel: 1.7, danno: 6, punti: 130, tinta: 0x56607a, verso: 'stridulo', zigzag: 1.5 },
-  crab: { nome: 'Granchio', alt: .8, vita: 3, vel: 1.05, danno: 10, punti: 150, tinta: 0xc0353a, verso: 'ringhio', zigzag: 1.7 },
+  crab: { nome: 'Granchio', alt: .8, vita: 3, vel: 1.05, danno: 10, punti: 150, tinta: 0xff8a1f, verso: 'ringhio', zigzag: 1.7 },
   skull: { nome: 'Teschio', alt: .5, vol: -.1, vita: 1.6, vel: 2.1, danno: 12, punti: 180, tinta: 0xe5dcae, verso: 'spettro' },
   alien: { nome: 'Lumacone', alt: 1.05, vita: 4, vel: .8, danno: 12, punti: 200, tinta: 0x8a35c0, verso: 'ringhio', spara: 5 },
   cthulhu: { nome: 'Tentacolone', alt: .8, vol: 0, vita: 4, vel: .8, danno: 11, punti: 240, tinta: 0x4f9a6a, verso: 'spettro', spara: 3.4, resta: 2.4 },
-  demon: { nome: 'Diavolaccio', alt: 1.15, vita: 6, vel: 1.15, danno: 16, punti: 280, tinta: 0xc52b2b, verso: 'ringhio' },
+  demon: { nome: 'Diavolaccio', alt: 1.15, vita: 6, vel: 1.15, danno: 16, punti: 280, tinta: 0xff4fb8, verso: 'ringhio' },
   cyclops: { nome: 'Ciclope', alt: 1.75, vita: 45, vel: .55, danno: 26, punti: 2500, tinta: 0xe0a05a, verso: 'gigante', capo: true, spara: 4 },
   yellowdragon: { nome: 'Drago', alt: 1.35, vol: .1, vita: 60, vel: .7, danno: 24, punti: 4000, tinta: 0xd9ac27, verso: 'gigante', capo: true, spara: 2.2, resta: 2.6 },
 };
@@ -29,7 +30,7 @@ export async function carica(url, avanza) {
 const LONTANO = 1e4;
 export function crea(tipo) {
   const p = (riserva[tipo] ||= []).pop(); if (p) return p; const K = CARTE[tipo], T = TIPI[tipo], g = new THREE.Group(), s = clone(K.s), piano = new THREE.Plane(new THREE.Vector3(0, 1, 0), LONTANO), mats = [];
-  s.traverse(o => { if (o.isMesh) { const m = new THREE.MeshLambertMaterial({ map: o.material.map, transparent: !!T.svanisce, clippingPlanes: [piano], side: THREE.DoubleSide }); o.material = m; o.frustumCulled = false; mats.push(m); } });
+  s.traverse(o => { if (o.isMesh) { const m = materialeMostro(tipo, o.material.map, T); o.material = m; o.frustumCulled = false; mats.push(m); } });
   const k = T.alt / K.h, in_ = new THREE.Group(); s.position.y = -K.y0 - K.h / 2; in_.add(s); in_.scale.setScalar(k); g.add(in_); const mix = new THREE.AnimationMixer(s), az = {}; for (const c in K.clip) az[c] = mix.clipAction(K.clip[c]);
   return { tipo, T, g, in_, k, mix, az, mats, piano, ombra: nuovaOmbra(), pos: g.position };
 }

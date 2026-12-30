@@ -4,15 +4,16 @@ import * as M from './mostri.js';
 import { sensori, chiediMovimento, chiediTelecamera, permessoPagina, risveglia, leggi, trascina, campo } from './sensori.js';
 import { ricorda, aggancia, assesta, trova } from './ancora.js';
 import { annuncia, tempo } from './eventi.js';
+import * as E from './effetti.js';
+import { mani, camMani, braccio, modelli, canna as dallaCanna, passo as passoArma } from './arma.js';
+import { daiVideo } from './varchi.js';
 import { accendi, suona, musica, zitto, eMuto } from './suoni.js';
 // GLTFLoader di norma legge le immagini con fetch(blob:), che le pagine di Claude bloccano: cosi' usa una normale immagine
 try { window.createImageBitmap = undefined; } catch { /* resta com'era */ }
 const $ = s => document.querySelector(s), { scena, camera } = W, video = $('#video'), tela = $('#tela');
-const R = new THREE.WebGLRenderer({ canvas: tela, alpha: true, antialias: true, powerPreference: 'high-performance' }); R.setClearColor(0, 0); R.autoClear = false; R.localClippingEnabled = true; R.setPixelRatio(Math.min(2, devicePixelRatio));
+const R = new THREE.WebGLRenderer({ canvas: tela, alpha: true, antialias: true, powerPreference: 'high-performance' }); R.setClearColor(0, 0); R.autoClear = false; daiVideo(video, R); R.setPixelRatio(Math.min(2, devicePixelRatio));
 // --- armi: danno per colpo, cad = secondi tra i colpi, cono = apertura della rosa
-const ARMI = { pistola: { nome: 'Pistola', danno: 1, cad: .2, colpi: 12, lunga: .26 }, mitra: { nome: 'Mitra', danno: .6, cad: .085, colpi: 45, lunga: .5 }, fucile: { nome: 'Fucile a pompa', danno: 4, cad: .75, colpi: 6, cono: .13, lunga: .62 } };
-const mani = new THREE.Scene(), camMani = new THREE.PerspectiveCamera(50, 1, .01, 5), braccio = new THREE.Group(), modelli = {}, vampa = new THREE.Sprite(new THREE.SpriteMaterial({ map: W.TLUCE, color: 0xffc34d, transparent: true, blending: THREE.AdditiveBlending, depthTest: false }));
-mani.add(new THREE.HemisphereLight(0xffffff, 0x777066, 2.4), braccio); { const l = new THREE.DirectionalLight(0xffffff, 2); l.position.set(-1, 2, 1); mani.add(l); } vampa.visible = false; braccio.add(vampa);
+const ARMI = { pistola: { nome: 'Pistola', danno: 1, cad: .2, colpi: 12 }, mitra: { nome: 'Mitra', danno: .6, cad: .085, colpi: 45 }, fucile: { nome: 'Fucile a pompa', danno: 4, cad: .75, colpi: 6, cono: .13 } };
 let stato = 'carica', P = null, varchi = [], tasto = false, ultimoT = 0, pronto = false, inPausaDa = '';
 const dir = new THREE.Vector3(), inv = new THREE.Quaternion(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), quadro = new THREE.Vector3();
 const orecchio = p => tmp2.copy(p).applyQuaternion(inv).clone(), caso = a => a[Math.floor(Math.random() * a.length)];
@@ -46,16 +47,16 @@ function morto(m) { P.uccisi++; P.combo++; P.comboT = 4.5; punti(m.T.punti); suo
 function spara() {
   const A = ARMI[P.arma]; if (P.cadT > 0 || P.ricT > 0) return; if (P.colpi[P.arma] <= 0) { suona('vuoto'); ricarica(); P.cadT = .25; return; }
   P.colpi[P.arma]--; P.cadT = A.cad / P.cad; P.sparati++; P.rinculo = 1; annuncia('sparo', { arma: P.arma }); suona(P.arma); camera.getWorldDirection(dir); navigator.vibrate?.(A.cono ? 45 : 18);
-  const canna = tmp.set(.13, -.13, -.6).applyQuaternion(camera.quaternion).clone(); W.lampo.position.copy(canna); W.lampo.intensity = 9; vampa.visible = true; vampa.material.rotation = Math.random() * 6; vampa.scale.setScalar(A.cono ? .34 : .2); P.vampa = .045;
+  const canna = dallaCanna(camera, tmp).clone(); W.lampo.position.copy(canna); W.lampo.intensity = 9;
   if (A.cono) { let n = 0; for (const m of [...M.vivi]) { const h = tiro(m); if (h && h.d < h.r + A.cono * h.a) { n++; preso({ ...h, m }, A, Math.max(.35, Math.min(1, 1.9 / h.a))); } } for (const p of [...M.palle]) { const q = p.g.position; if (q.angleTo(dir) < .2) preso({ p, a: q.length(), d: 0 }, A); } if (n) { P.presi++; botta(); } for (let i = 0; i < 6; i++) { const d = dir.clone().add(tmp.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(A.cono * 1.6)).normalize(); W.scia(canna, n ? d.multiplyScalar(3) : W.crepa(d)); } }
   else { const h = mirato(); if (h) { P.presi++; W.scia(canna, dir.clone().multiplyScalar(h.a)); preso(h, A); botta(); } else W.scia(canna, W.crepa(dir)); }
   if (P.colpi[P.arma] <= 0) ricarica(); disegna();
 }
 let bT = 0; const botta = () => { $('#mira').classList.add('preso'); bT = .09; };
 const capienza = a => Math.round(ARMI[a].colpi * P.cari); function ricarica() { if (P.ricT > 0 || P.colpi[P.arma] >= capienza(P.arma)) return; P.ricT = P.ricD = 1.05 / P.ricVel; suona('ricarica'); disegna(); }
-function cambia(a) { P.arma = a; P.ricT = 0; P.cadT = .25; for (const k in modelli) modelli[k].visible = k === a; suona('tasto'); disegna(); }
+function cambia(a) { P.arma = a; P.ricT = 0; P.cadT = .25; suona('tasto'); disegna(); }
 function pugno() { if (P.pugnoT > 0) return; P.pugnoT = 1.6; P.colpo = 1; suona('pugno'); camera.getWorldDirection(dir); let n = 0; for (const m of [...M.vivi]) { if (m.stato === 'esce' || m.stato === 'muore') continue; if (Math.hypot(m.pos.x, m.pos.z) < 2.1 && tmp.copy(m.pos).setY(0).normalize().dot(tmp2.copy(dir).setY(0).normalize()) > .35) { n++; if (M.colpisci(m, 1 * P.danno, dir, 1.6)) morto(m); } } if (n) { botta(); punti(20 * n); } disegna(); }
-function bomba() { if (P.bombe <= 0) return; P.bombe--; suona('bomba'); $('#male').style.boxShadow = 'inset 0 0 300px 200px #fff'; P.male = 1; for (const p of [...M.palle]) M.toglipalla(p); for (const m of [...M.vivi]) if (m.stato !== 'muore' && M.colpisci(m, 8 * P.danno, dir, 1.5)) morto(m); disegna(); }
+function bomba() { if (P.bombe <= 0) return; P.bombe--; suona('bomba'); annuncia('bomba', { P }); $('#male').style.boxShadow = 'inset 0 0 300px 200px #fff'; P.male = 1; for (const p of [...M.palle]) M.toglipalla(p); for (const m of [...M.vivi]) if (m.stato !== 'muore' && M.colpisci(m, 8 * P.danno, dir, 1.5)) morto(m); disegna(); }
 function ferita(n, tinta) { if (stato !== 'gioco') return; P.vita -= n; P.combo = 0; annuncia('ferita', { danno: n, P }); P.male = 1; $('#male').style.boxShadow = ''; suona('morso'); navigator.vibrate?.([60, 40, 90]); macchia(tinta); if (P.vita <= 0) { P.vita = 0; perso(); } disegna(); }
 function macchia(tinta) { const c = '#' + new THREE.Color(tinta).getHexString(), box = $('#schizzi'); for (let i = 0; i < 7; i++) { const e = document.createElement('i'), s = 26 + Math.random() * 90; e.style.cssText = `left:${Math.random() * 90}%;top:${Math.random() * 80}%;width:${s}px;height:${s * (.8 + Math.random() * .5)}px;background:${c};opacity:.88`; box.append(e); setTimeout(() => { e.style.opacity = 0; e.style.transform = 'translateY(90px) scaleY(1.7)'; }, 350); setTimeout(() => e.remove(), 3100); } }
 // --- premi tra un'ondata e l'altra
@@ -79,8 +80,8 @@ function radar() { camera.getWorldDirection(dir); const yaw = Math.atan2(dir.x, 
 const spia = document.createElement('canvas'); spia.width = spia.height = 8; const gs = spia.getContext('2d', { willReadFrequently: true }); let luceT = 0;
 function luce(dt) { if ((luceT -= dt) > 0 || !sensori.video || video.readyState < 2) return; luceT = .4; gs.drawImage(video, 0, 0, 8, 8); const d = gs.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0; for (let i = 0; i < 256; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const l = (r + g + b) / 3 / 64 / 255, k = Math.max(r, g, b, 1); W.cielo.color.lerp(new THREE.Color(.5 + .5 * r / k, .5 + .5 * g / k, .5 + .5 * b / k), .3); const f = .5 + Math.min(1, l * 1.5) * .75; W.cielo.intensity += (2.1 * f - W.cielo.intensity) * .3; W.sole.intensity += (1.7 * f - W.sole.intensity) * .3; }
 // --- giro principale
-const posaMenu = []; function menu() { stato = 'menu'; tempo.scala = 1; annuncia('menu'); resta.set(0, 0, 0); W.sposta(-W.stanza.position.x, -W.stanza.position.z); classe(''); scheda('menu'); M.pulisci(); for (const v of varchi) v.m.visible = false; const r = record.leggi(); $('#rec').textContent = r.punti ? `Record: ${r.punti.toLocaleString('it')} punti, ondata ${r.ondata}` : ''; if (!posaMenu.length) [['demon', .05, -.5, -4.1, 'Dance'], ['ghost', -.72, .42, -4.2, 'Idle'], ['cyclops', .75, .2, -5.4, 'Yes'], ['greendemon', -.62, -.62, -3.7, 'Dance'], ['skull', .62, -.72, -3.5, 'No'], ['bat', .05, .78, -4.2, 'Flying']].forEach(([t, x, y, z, a]) => { const m = M.crea(t); m.pos.set(x, y, z); m.ombra.visible = false; M.anima(m, a); m.g.rotation.y = -x * .4; posaMenu.push(m); }); for (const m of posaMenu) scena.add(m.g); }
-const viaMenu = () => { for (const m of posaMenu) scena.remove(m.g); };
+const posaMenu = []; function menu() { stato = 'menu'; tempo.scala = 1; annuncia('menu'); resta.set(0, 0, 0); W.sposta(-W.stanza.position.x, -W.stanza.position.z); classe(''); scheda('menu'); M.pulisci(); for (const v of varchi) v.m.visible = false; const r = record.leggi(); $('#rec').textContent = r.punti ? `Record: ${r.punti.toLocaleString('it')} punti, ondata ${r.ondata}` : ''; if (!posaMenu.length) E.POSE.forEach(([t, x, y, z, a]) => { const m = M.crea(t); m.pos.set(x, y, z); m.ombra.visible = false; M.anima(m, a); posaMenu.push(m); }); for (const m of posaMenu) scena.add(m.g); E.copertina(posaMenu); }
+const viaMenu = () => { E.copertina(null); for (const m of posaMenu) scena.remove(m.g); };
 function misura() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); camera.aspect = camMani.aspect = w / h; camMani.fov = w < h ? 56 : 36; camMani.updateProjectionMatrix(); }
 addEventListener('resize', misura); video.addEventListener('resize', misura); misura();
 // ogni passo contato porta avanti di mezzo metro abbondante, nella direzione in cui si guarda
@@ -94,7 +95,7 @@ const BRACCIA = .33, davanti = new THREE.Vector3(0, 0, -BRACCIA), prima = new TH
 function braccia() { if (!sensori.vero || stato === 'menu') return; camera.getWorldDirection(tmp); tmp.y = 0; if (tmp.lengthSq() < .06) return; tmp.normalize().multiplyScalar(BRACCIA); const x = tmp.x - davanti.x, z = tmp.z - davanti.z; davanti.copy(tmp); W.sposta(x, z); M.sposta(x, z); }
 function giro(t) {
   requestAnimationFrame(giro); const dt = Math.min(.05, (t - ultimoT) / 1000 || .016); ultimoT = t; const fov = stato === 'menu' ? 58 : campo(video, innerWidth, innerHeight); if (Math.abs(camera.fov - fov) > .05 || camera.vecchio !== camera.aspect) { camera.fov = fov; camera.vecchio = camera.aspect; camera.updateProjectionMatrix(); }
-  if (stato === 'menu') { camera.quaternion.identity(); for (const m of posaMenu) m.mix.update(dt); } else leggi(camera.quaternion); inv.copy(camera.quaternion).invert(); W.stanza.visible = !sensori.video; if (avT > 0 && (avT -= dt) <= 0) $('#avviso').style.opacity = 0; if (bT > 0 && (bT -= dt) <= 0) $('#mira').classList.remove('preso');
+  if (stato === 'menu') { camera.quaternion.identity(); for (const m of posaMenu) m.mix.update(dt); } else leggi(camera.quaternion); inv.copy(camera.quaternion).invert(); W.stanza.visible = !sensori.video || stato === 'menu'; if (avT > 0 && (avT -= dt) <= 0) $('#avviso').style.opacity = 0; if (bT > 0 && (bT -= dt) <= 0) $('#mira').classList.remove('preso');
   W.segno.visible = stato === 'porte'; cammina(dt); braccia(); if (stato !== 'menu') { const v = 2 * Math.acos(Math.min(1, Math.abs(prima.dot(camera.quaternion)))) / dt; prima.copy(camera.quaternion); aggancia(varchi, video, camera, v); assesta(varchi, dt); }
   if (stato === 'porte') { camera.getWorldDirection(dir); W.mettiSegno(W.puntoDaMira(dir)); }
   if (P && ['gioco', 'premio', 'fine'].includes(stato)) {
@@ -103,9 +104,9 @@ function giro(t) {
     if (stato === 'gioco') { if (tasto) spara(); if (P.vita < P.max * .3 && (P.cuore -= dt) <= 0) { P.cuore = .9; suona('cuore'); } const vivi = M.vivi.filter(m => m.stato !== 'muore').length; P.attesa -= dt; if (P.coda.length && (P.attesa <= 0 || (!vivi && P.nati && P.attesa < 1.6)) && vivi < Math.min(7, 2 + Math.ceil(P.ondata / 2))) { fuori(); P.attesa = Math.max(.7, 2.7 - P.ondata * .17); } else if (!P.coda.length && !M.vivi.length) vinta(); $('#mira').classList.toggle('su', !!(camera.getWorldDirection(dir), mirato(ARMI[P.arma].cono || 0))); }
     if (stato !== 'premio') M.passo((stato === 'fine' ? dt * .35 : dt) * tempo.scala, { orecchio, morde: m => ferita(m.T.danno, m.T.tinta), palla: p => { suona('colpito', null, 0); ferita(p.danno, p.tinta); } }); if (stato === 'gioco') { radar(); if ((P.hudT = (P.hudT || 0) - dt) <= 0) { P.hudT = .2; disegna(); } }
   }
-  if (stato !== 'pausa') { W.passo(dt * tempo.scala); luce(dt); } musica(P?.ondata || 1, stato === 'gioco');
+  if (stato !== 'pausa') { W.passo(dt * tempo.scala); E.passo(dt, R); luce(dt); } musica(P?.ondata || 1, stato === 'gioco');
   R.clear(); R.render(scena, camera);
-  if (P && stato === 'gioco') { P.rinculo = Math.max(0, P.rinculo - dt * 9); P.colpo = Math.max(0, (P.colpo || 0) - dt * 4); if (P.vampa > 0 && (P.vampa -= dt) <= 0) vampa.visible = false; const s = P.ricT > 0 ? Math.sin(Math.PI * Math.min(1, P.ricT / P.ricD)) : 0, w = innerWidth < innerHeight ? 1 : 1.5; braccio.position.set(.062 * w - .04 * P.colpo, -.105 - s * .13 + Math.sin(P.tempo * 1.8) * .003, -.42 + P.rinculo * .05 - P.colpo * .25); braccio.rotation.set(P.rinculo * .13 - s * .7, .09 + P.colpo * .6, s * .35); R.clearDepth(); R.render(mani, camMani); }
+  if (P && stato === 'gioco') { P.rinculo = Math.max(0, P.rinculo - dt * 9); P.colpo = Math.max(0, (P.colpo || 0) - dt * 4); passoArma(dt, P, capienza(P.arma), camera, innerWidth < innerHeight); R.clearDepth(); R.render(mani, camMani); }
 }
 // --- tasti
 async function avvia() {
@@ -123,7 +124,7 @@ addEventListener('keydown', e => { if (stato !== 'gioco' || e.repeat) return; if
 const ferma = () => { if (stato !== 'gioco') return; stato = 'pausa'; tasto = false; scheda('pausa'); }; $('#fermo').onclick = ferma; $('#riprendi').onclick = () => { accendi(); stato = 'gioco'; scheda(''); }; $('#audio').onclick = () => { zitto(!eMuto()); $('#audio').textContent = eMuto() ? 'Rimetti l\'audio' : 'Togli l\'audio'; }; $('#passi').onclick = () => { sensori.conta = !sensori.conta; $('#passi').textContent = sensori.conta ? 'Gioco stando fermo' : 'Cammino per le stanze'; }; $('#abbandona').onclick = () => { $('#buio').style.opacity = 0; $('#male').style.opacity = 0; P = null; menu(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) ferma(); else { risveglia(video); navigator.wakeLock?.request('screen').catch(() => {}); } }); for (const n of ['gesturestart', 'contextmenu', 'dblclick']) addEventListener(n, e => e.preventDefault()); trascina(tela);
 // --- caricamento
-try { await Promise.all([M.carica('mod/', k => { $('#gioca').textContent = `Preparo i mostri… ${Math.round(k * 100)}%`; }), ...Object.keys(ARMI).map(async n => { const g = (await M.modello(`mod/${n}.json`)).scene, b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), x = new THREE.Group(), y = new THREE.Group(); g.traverse(o => { if (o.isMesh) o.material = new THREE.MeshLambertMaterial({ color: o.material.color }); }); /* i materiali originali arrivano trasparenti */ g.position.sub(c); x.add(g); x.scale.setScalar(ARMI[n].lunga / Math.max(s.x, s.z)); x.rotation.y = Math.PI / 2; y.add(x); y.position.z = -ARMI[n].lunga * .25; y.visible = n === 'pistola'; braccio.add(y); modelli[n] = y; })]);
-  vampa.position.set(0, .045, -.36); pronto = true; $('#gioca').disabled = false; $('#gioca').textContent = 'Gioca'; menu(); requestAnimationFrame(giro);
+try { await M.carica('mod/', k => { $('#gioca').textContent = `Preparo i mostri… ${Math.round(k * 100)}%`; }); E.precarica(R);
+  pronto = true; $('#gioca').disabled = false; $('#gioca').textContent = 'Gioca'; menu(); requestAnimationFrame(giro);
 } catch (e) { console.error(e); $('#gioca').textContent = 'Non riesco a caricare: ricarica la pagina'; }
-if (location.search.includes('prova')) window.G = { varchi, trova, mani, camMani, braccio, modelli, M, W, sensori, camera, ARMI, get P() { return P; }, get stato() { return stato; }, fuori, vinta, cambia, THREE, R };
+if (location.search.includes('prova')) window.G = { E, varchi, trova, mani, camMani, braccio, modelli, M, W, sensori, camera, ARMI, get P() { return P; }, get stato() { return stato; }, fuori, vinta, cambia, THREE, R };
