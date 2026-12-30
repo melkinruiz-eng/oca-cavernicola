@@ -58,6 +58,8 @@ const V = {
   finta: p => { const u = uscita(p, .5); soffio(.35, { v: .9, f: 500, f2: 2200, u, a: .1 }); }, sdoppia: p => { const u = uscita(p, .6); nota(300, .1, { v: .7, f2: 900, tipo: 'sine', u }); nota(380, .12, { v: .7, f2: 1200, tipo: 'sine', u, w: .1 }); },
   sfonda: p => { const u = uscita(p, 1.2); nota(110, .35, { v: 1, f2: 38, tipo: 'square', q: 500, u }); soffio(.5, { v: .9, f: 1500, f2: 180, tipo: 'lowpass', u }); for (let i = 0; i < 5; i++) soffio(.05, { v: .4, f: 1800 + Math.random() * 1800, u, w: .16 + i * .09 + Math.random() * .05, Q: 3 }); },
   ruggito: p => { const u = uscita(p, 2); nota(70, 1.4, { v: 1, f2: 42, tipo: 'sawtooth', q: 1100, trema: 23, u, a: .15 }); nota(105, 1.3, { v: .7, f2: 60, tipo: 'square', q: 700, trema: 17, u, a: .2 }); soffio(1.3, { v: .7, f: 500, f2: 250, u, a: .15, Q: 2 }); },
+  sigillo: () => { soffio(.5, { v: .7, f: 2400, f2: 120, tipo: 'lowpass' }); nota(700, .3, { v: .5, f2: 60, tipo: 'square', q: 900 }); [523, 784].forEach((f, i) => nota(f, .3, { v: .2, w: .16 + i * .09 })); }, monete: p => { const u = p ? uscita(p, .5) : M; [1568, 2093, 1760].forEach((f, i) => nota(f, .12, { v: .16, w: i * .05, tipo: 'sine', u })); },
+  lampadina: () => [880, 1175, 1760].forEach((f, i) => nota(f, .2, { v: .2, w: i * .06, tipo: 'sine' })), stella: k => nota(523 * [1, 1.26, 1.5][k || 0], .45, { v: .3 }), vittoria: () => [523, 659, 784, 659, 784, 1047].forEach((f, i) => nota(f, i === 5 ? .9 : .22, { v: .28, w: i * .13 })),
 };
 export const suona = (n, ...a) => { if (!A || muto || A.state !== 'running') return; V[n](...a); };
 // musica: un basso che incalza man mano che le ondate crescono
