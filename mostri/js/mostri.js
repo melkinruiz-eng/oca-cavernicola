@@ -39,7 +39,7 @@ const ICONE = { ride: scritta('AH AH', '#fff', 36), spia: scritta('?', '#b6f000'
 const COPERCHIO = new THREE.LatheGeometry([[0, .2], [.09, .2], [.12, .15], [.07, .1], [.05, .07], [.5, .02], [.86, -.07], [.94, -.12], [1, -.1], [1, -.17], [.93, -.18]].map(([x, y]) => new THREE.Vector2(x, y)), 26).rotateX(Math.PI / 2);
 // prepara subito gli shader di segni e varchi, cosi' non scattano a meta' partita
 { const x = new THREE.Sprite(ANELLO); x.scale.setScalar(1e-5); x.position.z = -3; x.frustumCulled = false; x.onAfterRender = () => { x.visible = false; }; scena.add(x);
-  const v = nuovoVarco({ tipo: 'muro', pos: new THREE.Vector3(0, 0, -3), nor: new THREE.Vector3(0, 0, 1), rx: 1e-5, ry: 1e-5 }); v.vita = 1e9; v.m.frustumCulled = false; v.m.onAfterRender = () => { v.m.visible = false; }; const o = nuovaOmbra(); o.scale.setScalar(1e-5); o.frustumCulled = false; o.onAfterRender = () => { o.visible = false; }; } // finche' esiste questo, lo shader dei varchi non viene buttato e ricompilato
+  const o = nuovaOmbra(); o.scale.setScalar(1e-5); o.frustumCulled = false; o.onAfterRender = () => { o.visible = false; }; }
 export function crea(tipo) {
   const p = (riserva[tipo] ||= []).pop(); if (p) return p; const K = CARTE[tipo], T = TIPI[tipo], g = new THREE.Group(), s = clone(K.s), piano = new THREE.Plane(new THREE.Vector3(0, 1, 0), LONTANO), mats = [];
   s.traverse(o => { if (o.isMesh) { const m = materialeMostro(tipo, o.material.map, T); o.material = m; o.frustumCulled = false; mats.push(m); } });
@@ -62,7 +62,7 @@ export function nasce(tipo, dove, durezza = 1, opz = {}) {
   if (opz.spia) { m.p0 = v.pos.clone().addScaledVector(v.nor, v.tipo === 'pavimento' ? T.alt * .12 : v.tipo === 'soffitto' ? T.alt * .12 : -T.alt * .08); if (v.tipo === 'porta') { m.p0.y = PAV + Math.max(T.alt / 2, 1); LATO.set(-v.nor.z, 0, v.nor.x).multiplyScalar(Math.random() < .5 ? .3 : -.3); m.p0.add(LATO); m.da.add(LATO); m.in_.rotation.z = .3; } if (v.tipo === 'soffitto') m.in_.rotation.z = Math.PI; if (!v.fisso) v.vita = Math.max(v.vita, m.dura + 1.4); }
   m.pos.copy(m.da); scena.add(m.g); m.ombra.visible = !opz.spia; vivi.push(m); if (m.coperchio) alza(m, 1); return m;
 }
-export function via(m) { const i = vivi.indexOf(m); if (i >= 0) vivi.splice(i, 1); scena.remove(m.g); m.ombra.visible = false; (riserva[m.tipo] ||= []).push(m); }
+export function via(m) { const i = vivi.indexOf(m); if (i >= 0) vivi.splice(i, 1); scena.remove(m.g); m.ombra.visible = false; m.g.scale.set(1, 1, 1); m.in_.position.set(0, 0, 0); m.in_.rotation.set(0, 0, 0); for (const x of m.mats) if (x.userData.buca) x.userData.buca.bC.value = -1e4; (riserva[m.tipo] ||= []).push(m); }
 // --- cosa capita quando lo si colpisce
 export const mirabile = m => !(m.stato === 'muore' || m.stato === 'svanito' || (m.stato === 'esce' && m.t < .8) || (m.stato === 'spia' && m.t < .2));
 export const para = m => !!m.coperchio && !m.aperta && m.stato !== 'spia' && m.stato !== 'muore';
@@ -82,6 +82,9 @@ export function colpisci(m, danno, dir, spinta = .25) { // vero se e' morto
   if (spinta >= 1.6 && !m.T.capo) { stordisci(m, m.coperchio ? 2.6 : 1.4); return false; } // il pugno
   if (m.stato === 'carica' && !m.T.capo) { m.stato = 'va'; m.pausa = .7; m.t = 0; m.icona.visible = false; } if (m.az.HitRecieve && m.stato === 'va' && !m.T.capo && !m.bocca) { anima(m, 'HitRecieve', true, 1.4); m.dopo = .3; } return false;
 }
+// in due la vita del gigante e' in comune: qui arriva il danno fatto dall'altro telefono. Le fasi avanzano, la vita non risale mai e il colpo di grazia lo da' uccidi
+export function toglivita(m, danno) { m.vita = Math.max(.001, m.vita - danno); m.lampo = Math.max(m.lampo, .5); let sale = false; while (m.T.capo && m.atto < 3 && m.vita <= m.max * (3 - m.atto) / 3) { m.atto++; sale = true; } if (sale && m.stato !== 'esce' && m.stato !== 'muore') { m.stato = 'ruggito'; m.t = 0; m.evocato = false; m.pausa = m.dopo = 0; m.in_.scale.setScalar(m.k); anima(m, 'Bite_InPlace', false, .55); suona('ruggito', senti(m.pos)); annuncia('capo-fase', { m, fase: m.atto }); } }
+export function uccidi(m, dir) { m.atto = 3; m.vita = 0; return colpisci(m, 1, dir, 0); }
 // il Cornino si apre in due piccoli che saltano ai lati
 function sdoppia(m) {
   const due = []; LATO.set(-m.pos.z, 0, m.pos.x).normalize(); for (const l of [-1, 1]) { const q = nasce(m.tipo, m.varco, 1, { piccolo: true, vm: m.vm, dm: m.dm }); q.varco.pronto = 0; q.stato = 'sbalzo'; q.piano.constant = LONTANO; q.pos.copy(m.pos); q.p0 = m.pos.clone(); q.p1 = m.pos.clone().addScaledVector(LATO, l * .75); q.p1.addScaledVector(D.copy(m.pos).setY(0).normalize(), .35); q.p1.y = PAV + q.T.alt / 2; due.push(q); annuncia('nasce', { m: q }); }
@@ -153,5 +156,5 @@ export function passo(dt, { morde, palla, orecchio, rientra, evoca }) {
     if (m.coperchio) { alza(m, Math.min(1, dt * 11)); if (m.scossa > 0) { m.scossa = Math.max(0, m.scossa - dt * 5); m.coperchio.material.emissive.setScalar(m.scossa * .5); m.coperchio.rotation.z = Math.sin(m.scossa * 22) * .2 * m.scossa; m.coperchio.position.z -= m.scossa * dt * 1.5; } }
     const q = Math.max(0, 1 - (p.y - T.alt / 2 - PAV) / 2.6); m.ombra.position.x = p.x; m.ombra.position.z = p.z; m.ombra.scale.setScalar(T.alt * 1.35 * (.5 + .5 * q)); m.ombra.material.opacity = m.stato === 'esce' ? Math.min(1, m.t * .6) * q : m.stato === 'svanito' ? q * m.mats[0].opacity : q;
   }
-  for (let i = palle.length; i--;) { const p = palle[i], d = p.g.position.length(); if (d < .42) { palla(p); toglipalla(p); continue; } p.g.position.addScaledVector(D.copy(p.g.position).normalize(), -p.vel * dt); p.g.rotation.x += dt * 4; }
+  for (let i = palle.length; i--;) { const p = palle[i]; if (!p) continue; const d = p.g.position.length(); if (d < .42) { palla(p); toglipalla(p); continue; } p.g.position.addScaledVector(D.copy(p.g.position).normalize(), -p.vel * dt); p.g.rotation.x += dt * 4; }
 }

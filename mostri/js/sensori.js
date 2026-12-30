@@ -40,7 +40,7 @@ export async function chiediTelecamera(video) {
   } catch { return false; }
 }
 // tornando da un'altra app l'iPhone puo' aver spento la telecamera
-export async function risveglia(video) { if (!sensori.video) return; const t = video.srcObject?.getVideoTracks()[0]; if (!t || t.readyState === 'ended') await chiediTelecamera(video); else video.play().catch(() => {}); }
+export async function risveglia(video) { if (!sensori.video) return true; const t = video.srcObject?.getVideoTracks()[0]; if (!t || t.readyState === 'ended') return chiediTelecamera(video); await video.play().catch(() => {}); return true; }
 export function leggi(out) {
   if (!sensori.vero) return out.setFromEuler(eu.set(sensori.pitch, sensori.yaw, 0, 'YXZ'));
   const t = performance.now() - (sensori.video ? RITARDO : 0); let i = storia.length - 1; while (i > 0 && storia[i].t > t) i--;

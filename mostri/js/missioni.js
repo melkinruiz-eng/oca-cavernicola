@@ -7,6 +7,7 @@ import * as M from './mostri.js';
 import { annuncia, su, tempo } from './eventi.js';
 import { suona } from './suoni.js';
 import { dati } from './progressi.js';
+import { U } from './scena.js';
 const caso = a => a[Math.floor(Math.random() * a.length)], minuti = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const v1 = new THREE.Vector3(), casa = new THREE.Vector3(); let C = null; // C = quello che serve da main.js
 export const bersagli = [], segnali = []; // bersagli: { pos, r, botta(danno) } · segnali: { pos, colore } da mostrare su radar e frecce
@@ -14,7 +15,7 @@ export const prepara = c => { C = c; };
 const togli = (l, x) => { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); };
 const sguardo = () => { C.camera.getWorldDirection(v1); return Math.atan2(v1.x, -v1.z); };
 // fine fase: chi e' rimasto sparisce, e quando non c'e' piu' nessuno main.js passa avanti da solo
-function chiudiFase(P) { P.chiusa = true; P.coda.length = 0; for (const a of P.arrivi) a.v.occupato = false; P.arrivi.length = 0; for (const m of [...M.vivi]) if (m.stato !== 'muore') M.colpisci(m, 1e9, v1.set(0, 0, 0), .1); for (const p of [...M.palle]) M.toglipalla(p); }
+function chiudiFase(P) { P.chiusa = true; P.coda.length = 0; for (const a of P.arrivi) a.v.occupato = false; P.arrivi.length = 0; for (const m of [...M.vivi]) { if (m.stato === 'svanito') M.via(m); else if (m.stato !== 'muore') { m.atto = 3; M.colpisci(m, 1e9, v1.set(0, 0, 0), .1); } } for (const p of [...M.palle]) M.toglipalla(p); }
 
 // --- Chiudi i varchi
 const porte = []; // aperte adesso: { v, pos, r, vita, max, mia, madre }
@@ -25,10 +26,10 @@ function apri(P, o) {
   if (!v) { let a = 0, tenta = 0; const y = sguardo(); do { a = !fatti && !porte.length && P.fase === 1 ? y : o.madre ? y + (Math.random() - .5) : y + (Math.random() < .5 ? -1 : 1) * (.7 + Math.random() * 1.7); } while (++tenta < 12 && porte.some(p => Math.cos(Math.atan2(p.pos.x, -p.pos.z) - a) > .55));
     const d = W.varcoACaso(a, o.madre || (!fatti && P.fase === 1) ? 'muro' : caso(['muro', 'muro', 'pavimento', 'soffitto'])), r = Math.hypot(d.pos.x, d.pos.z), k = Math.min(1, 3.5 / r) * (o.madre ? .95 : 1); d.pos.x *= k; d.pos.z *= k; const g = o.madre ? 2 : RAGGIO; d.rx *= g; d.ry *= g; if (o.madre) d.pos.y = -.15;
     v = W.nuovoVarco(d); v.vita = 1e9; v.fisso = true; mia = true; }
-  v.eta = 0; v.pronto = 0; v.m.visible = true; const p = { v, mia, madre: o.madre, pos: v.pos, r: (v.rx + v.ry) / 2 * .86, vita: o.vita, max: o.vita, scossa: 0, sx: v.rx, sy: v.ry, colore: '#ffffff' };
+  v.eta = 0; v.pronto = 0; v.m.visible = true; const p = { v, mia, madre: o.madre, pos: v.pos, r: (v.rx + v.ry) / 2 * .86, vita: o.vita, max: o.vita, scossa: 0, sx: v.rx, sy: v.ry, prima: v.pz.uB.tinta.value.clone(), colore: '#ffffff' };
   p.botta = da => colpisciPorta(p, da); porte.push(p); bersagli.push(p); segnali.push(p); suona('varco', C.orecchio(v.pos)); annuncia('varco', { v }); if (o.madre) C.avviso('Il varco madre!', 'Chiudi questo e hai vinto', 2.6);
 }
-function chiudiPorta(p) { togli(porte, p); togli(bersagli, p); togli(segnali, p); { const P = C.P(); if (P?.arrivi) P.arrivi = P.arrivi.filter(a => a.v !== p.v); p.v.occupato = false; } if (!p.v.m.parent) return; tinta(p, 1, 0); p.v.m.scale.set(p.sx, p.sy, 1); if (p.mia) W.togliVarco(p.v); else p.v.m.visible = false; }
+function chiudiPorta(p) { togli(porte, p); togli(bersagli, p); togli(segnali, p); { const P = C.P(); if (P?.arrivi) P.arrivi = P.arrivi.filter(a => a.v !== p.v); p.v.occupato = false; } if (!p.v.m.parent) return; p.v.pz?.uB.tinta.value.copy(p.prima); p.v.m.scale.set(p.sx, p.sy, 1); if (p.mia) W.togliVarco(p.v); else p.v.m.visible = false; }
 const tinta = (p, q, luce) => { const u = p.v.pz?.uB.tinta; if (u) u.value.copy(ROSSO).lerp(VERDE, q).lerp(BIANCO, luce * .8); };
 function colpisciPorta(p, da) {
   if (p.vita <= 0) return; p.vita -= da; p.scossa = 1; C.P().bucato = true; W.schizza(p.pos, 0xb6f000, 4, 1.6, .025); const P = C.P(); if (p.vita > 0) return;
@@ -67,7 +68,7 @@ function rosicchia(n) { const P = C.P(); if (P.chiusa || C.stato() !== 'gioco') 
 
 // --- Resisti al buio
 let lampada = null, prossima = 0, torciaVista = -1; const velo = document.querySelector('#buio');
-const torcia = q => { const k = Math.round((.5 + .5 * q) * 25) / 25; if (k !== torciaVista) { torciaVista = k; velo.style.setProperty('--t', k); } };
+const torcia = q => { const k = Math.round((.5 + .5 * q) * 25) / 25; if (k !== torciaVista) { torciaVista = k; U.tor.value = k; } };
 const LAMP = new THREE.Group(); { const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: W.TLUCE, color: 0xffd84a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); l.scale.setScalar(.75); LAMP.add(l, new THREE.Mesh(mergeGeometries([new THREE.SphereGeometry(.1, 16, 12), new THREE.CylinderGeometry(.05, .045, .1, 10).translate(0, -.12, 0)]), new THREE.MeshBasicMaterial({ color: 0xfff2b0 }))); LAMP.visible = false; W.scena.add(LAMP); }
 function accendiLampada(P) { const a = sguardo() + (Math.random() < .5 ? -1 : 1) * (.45 + Math.random() * 1.4); LAMP.position.set(Math.sin(a) * 2.3, -.15 + Math.random() * .5, -Math.cos(a) * 2.3); LAMP.visible = true; lampada = { pos: LAMP.position, y: LAMP.position.y, r: .24, vita: 13, colore: '#ffd84a', eta: 0, botta: () => { W.schizza(LAMP.position, 0xffd84a, 20, 2.4, .03); spegniLampada(); P.torcia = 1; P.lampade = (P.lampade || 0) + 1; C.punti(150); suona('lampadina'); } }; bersagli.push(lampada); segnali.push(lampada); if (!P.dettoLampada) { P.dettoLampada = true; C.avviso('Spara alla lampadina!', 'Ricarica la torcia', 2.4); } }
 function spegniLampada() { if (!lampada) return; togli(bersagli, lampada); togli(segnali, lampada); lampada = null; LAMP.visible = false; prossima = 9; }

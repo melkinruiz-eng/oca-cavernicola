@@ -26,7 +26,7 @@ export const nuovaBuca = () => ({ bN: { value: new THREE.Vector3(0, 1, 0) }, bC:
 export function materialeMostro(tipo, map, T) {
   const m = new THREE.MeshLambertMaterial({ map: ridipingi(tipo, map), transparent: !!T.svanisce, side: THREE.DoubleSide }), b = nuovaBuca(); m.userData = { buca: b };
   const tinta = { value: crudo(T.tinta).lerp(new THREE.Color(1, 1, 1), .25) };
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, b, { tinta, t: U.t, ris: U.ris, buio: U.buio, contorno: U.orlo, luceStanza: U.luce });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, b, { tinta, t: U.t, ris: U.ris, buio: U.buio, tor: U.tor, contorno: U.orlo, luceStanza: U.luce });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMondo;').replace('#include <project_vertex>', '#include <project_vertex>\nvMondo=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vMondo; uniform vec3 bN,bP,bU,bV,tinta,contorno,luceStanza; uniform float bC,t; uniform vec4 bF; ${TORCIA} ${ORLO}`)
