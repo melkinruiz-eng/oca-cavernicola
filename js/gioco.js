@@ -20,7 +20,7 @@ const ASPETTO = [ // stesso popolo, cinque corpi, cinque facce e cinque caratter
   { chi: 1, alta: 1.10, vizio: 1, riposo: 'tenero', gioia: ['petto', 'petto', 'ride'], dolore: ['pianto', 'pianto', 'triste'] }, // Bruto: un gorilla con il cuore tenero
   { chi: 2, alta: 1.05, vizio: 2, riposo: 'furbo', gioia: ['balla', 'balla', 'esulta'], dolore: ['offeso', 'triste'] }, // Fiamma: svelta e furba
   { chi: 3, alta: 1.05, vizio: 3, riposo: 'felice', gioia: ['giga', 'ride', 'giga'], dolore: ['palmo', 'triste', 'palmo'] }, // Sasso: la saggia avventuriera
-  { chi: 4, alta: 1.02, vizio: 4, riposo: 'felice', gioia: ['uhuh', 'esulta', 'uhuh'], dolore: ['triste', 'offeso', 'pianto'] } ]; // Ciuffo: la scimmia dispettosa
+  { chi: 4, alta: 1.08, vizio: 4, riposo: 'felice', gioia: ['uhuh', 'esulta', 'uhuh'], dolore: ['triste', 'offeso', 'pianto'] } ]; // Ciuffo: la scimmia dispettosa
 
 export async function creaGioco({ W, cam, ren, drone }) {
   const D = await caricaGrog(), M = W.mappa, P = M.percorso, C = M.caselle, scena = W.scena;
