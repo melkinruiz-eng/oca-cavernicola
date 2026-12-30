@@ -2,7 +2,7 @@
 // Cosi' ogni telefono puo' avere la sua lingua nella stessa partita, e si puo' cambiare al volo.
 import { FRASI } from './frasi.js';
 export const LINGUE = [['it', 'Italiano'], ['es', 'Español'], ['en', 'English']];
-const K = 'ocaLingua', NOMI = 'Grog|Bruto|Fiamma|Sasso', prova = !!window.__prova, sigla = l => LINGUE.some(x => x[0] === l) ? l : null;
+const K = 'ocaLingua', NOMI = 'Grog|Bruto|Fiamma|Sasso|Ciuffo', prova = !!window.__prova, sigla = l => LINGUE.some(x => x[0] === l) ? l : null;
 const prima = () => { try { const v = sigla(localStorage.getItem(K)); if (v) return v; } catch (e) { /* facoltativo */ } if (prova) return sigla(window.__lingua) || 'it'; for (const l of navigator.languages || [navigator.language || '']) { const v = sigla(String(l).slice(0, 2).toLowerCase()); if (v) return v; } return 'en'; };
 let L = prima();
 const fisse = new Map(), modelli = []; for (const f of FRASI) { fisse.set(f[0], f); if (f[0].includes('{}')) { const pezzi = f[0].split('{}'); modelli.push({ f, re: new RegExp('^' + pezzi.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$'), n: pezzi.join('').length }); } } modelli.sort((a, b) => b.n - a.n); // prima i modelli piu' precisi

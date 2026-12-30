@@ -8,7 +8,7 @@ export function creaOspite({ codice, insieme, esci, colori, collega, suona, dent
   // mostra un pannello; si ridisegna solo se cambia qualcosa
   const mostra = (a, b = '', { c = false, x = false, sotto = false } = {}) => { const k = [a, b, c, x, sotto].join('|'); if (k === visto) return; visto = k; el.hidden = !a; el.classList.toggle('sotto', sotto); $('h2').textContent = a; $('p').textContent = b; $('p').hidden = !b; carte.hidden = !c; aiuto.hidden = !x; };
   $('.ri').onclick = () => location.reload(); $('.so').onclick = () => { location.hash = 'gioco'; location.reload(); };
-  const KC = 'ocaCavernicolo'; let c = null; try { const v = JSON.parse(sessionStorage.getItem(KC) || 'null'); if (v && v[0] === codice && v[1] >= 0 && v[1] < 4) c = v[1]; } catch (e) { /* facoltativo */ }
+  const KC = 'ocaCavernicolo'; let c = null; try { const v = JSON.parse(sessionStorage.getItem(KC) || 'null'); if (v && v[0] === codice && v[1] >= 0 && v[1] < colori.length) c = v[1]; } catch (e) { /* facoltativo */ }
   const scegli = i => { c = i; try { sessionStorage.setItem(KC, JSON.stringify([codice, i])); } catch (e) { /* facoltativo */ } manda(); };
   colori.forEach((x, i) => { const b = document.createElement('button'); b.style.setProperty('--c', x.c); b.innerHTML = `<img src="volti/${x.n.toLowerCase()}.jpg" alt=""><b>${x.n}</b>`; b.onclick = () => { suona(); entro = Date.now(); scegli(i); giro(); }; carte.append(b); });
   let st = null, s = null, x = null, rotta = false, entro = 0, fermi = 0; const nati = Date.now(), manda = () => { if (st) st.manda({ id: insieme.id, c, pf: 1 }); };

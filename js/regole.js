@@ -2,7 +2,8 @@
 export const FINE = 63;
 export const PERSONE = [
   { n: 'Grog', s: 'Il mazziere', c: '#e9a21b' }, { n: 'Bruto', s: 'Il gigante buono', c: '#b5652b' },
-  { n: 'Fiamma', s: 'La più veloce', c: '#e5484d' }, { n: 'Sasso', s: 'La saggia avventuriera', c: '#25a596' } ];
+  { n: 'Fiamma', s: 'La più veloce', c: '#e5484d' }, { n: 'Sasso', s: 'La saggia avventuriera', c: '#25a596' },
+  { n: 'Ciuffo', s: 'La scimmia dispettosa', c: '#a873ea' } ];
 // segno dipinto sulla pietra: nome ed effetto
 export const SEGNI = {
   freccia: ['Freccia', 'Avanzi ancora dello stesso numero'], fiocco: ['Ghiaccio', 'Scivoli avanti, non si sa quanto'], pesce: ['Pesce', 'Mangi e tiri ancora'],
