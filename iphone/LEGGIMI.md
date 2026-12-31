@@ -18,9 +18,14 @@ Il simulatore non basta: l'app usa la fotocamera.
 ## Per giocare
 
 - Apri le porte da cui possono entrare e accendi la luce.
-- Senza sensore: "Prepara una stanza nuova", colora il pavimento libero, poi segui con il telefono la linea dove ogni muro tocca terra: il muro nasce da solo e si illumina. Premi "Fatto", controlla i muri ("Togli muro" se uno è sbagliato, un punto se ne manca uno), segna da dove entrano e premi "Gioca".
+- Senza sensore: "Prepara una stanza nuova" e colora il pavimento libero. Poi segui con il telefono la linea dove ogni muro tocca terra: il muro sale da terra, con un colpetto e un suono.
+- Premi "Fatto": i muri si alzano a grandezza vera, trasparenti, sopra quelli della stanza. Girati e confrontali. In alto a destra c'è la pianta: la punta gialla sei tu.
+- Se vedi del rosso, lì manca un muro: punta dove tocca terra e premi "Qui c'è un muro". Se un muro è sbagliato, guardalo e premi "Togli muro". "Annulla" torna indietro di una mossa.
+- Quando leggi "Stanza chiusa" premi "Avanti", segna da dove entrano e premi "Gioca".
 - Con il sensore (iPhone Pro): "Scansiona una stanza nuova", gira piano, inquadra muri, porte e mobili, poi "Fatto".
 - Controlla che le righe combacino con la stanza, dai un nome e gioca.
+- Se ti colpiscono, resta qualche secondo al riparo: i cuori tornano. Con pochi cuori il bordo dello schermo resta rosso.
+- Se arriva una telefonata la partita aspetta: poi inquadra di nuovo la stanza e riparte.
 - La volta dopo scegli la stanza dal menu e inquadra il punto da cui avevi cominciato.
 
 ## Per Claude sul Mac

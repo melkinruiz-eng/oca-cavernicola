@@ -14,15 +14,16 @@ struct Tutto: View {
             switch g.schermo {
             case .menu: Menu0(g: g)
             case .scansione: Scansiona(g: g)
-            case .elabora: Cartello("Metto insieme la stanza…") { ProgressView() }
+            case .elabora: Cartello("Metto insieme la stanza…") { ProgressView(); Button("Torna al menu") { g.menu() } }
             case .segna: Segna(g: g)
             case .ritrova: Ritrova(g: g)
             case .controlla: Controlla(g: g, nome: g.pianta.nome == "Stanza" ? "" : g.pianta.nome)
             case .gioca: Mirino(g: g)
             case .fine(let vinta): Fine(g: g, vinta: vinta)
             }
+            if g.carica { ZStack { Color.black.ignoresSafeArea(); Cartello("Preparo i soldati…") { ProgressView() } } }
         }
-        .alert("Attenzione", isPresented: Binding(get: { g.errore != nil }, set: { if !$0 { g.errore = nil } })) { Button("Va bene") { g.errore = nil } } message: { Text(g.errore ?? "") }
+        .alert("Attenzione", isPresented: Binding(get: { g.errore != nil }, set: { if !$0 { g.errore = nil; g.negata = false } })) { if g.negata { Button("Apri Impostazioni") { g.impostazioni() } }; Button("Va bene") {} } message: { Text(g.errore ?? "") }
     }
 }
 
@@ -64,48 +65,38 @@ struct Ritrova: View {
 }
 struct Segna: View {
     @ObservedObject var g: Gioco
+    private var chiusa: Bool { g.stato.scoperti == 0 && g.stato.muri >= 3 }
     var spiega: String {
-        if !g.pavimentoVisto { return "Inquadra il pavimento libero e muovi piano il telefono: lo cerco io." }
-        switch g.segni.passo {
-        case .pavimento: return g.sulMuro ? "Qui c'è un muro: oltre non coloro." : g.sulMobile ? "Questo non è pavimento: salto." : "Passa il telefono sul pavimento, poi segui la linea dove il muro tocca terra: il muro nasce da solo."
-        case .muri: return "Muri trovati: \(g.segni.muri.count). Se sono giusti premi Avanti. Ne manca uno? Punta dove tocca terra e premi."
-        case .porte: return "Da dove entrano? Punta per terra in mezzo a una porta e premi. Segnate: \(g.segni.passaggi.count)"
-        case .ripari: return g.segni.primo == nil ? "Scegli il mobile, poi punta per terra un angolo davanti. Fatti: \(g.segni.mobili.count)" : "Adesso l'altro angolo davanti dello stesso mobile." }
+        if !g.pavimentoVisto { return "Inquadra il pavimento libero e muovi piano il telefono: lo cerco io." }; let s = g.stato
+        switch s.passo {
+        case .pavimento: return g.sulMuro ? "Qui c'è un muro: oltre non coloro." : g.sulMobile ? "Questo non è pavimento: salto." : "Colora il pavimento, poi segui la linea dove il muro tocca terra: il muro nasce da solo."
+        case .muri: return s.scoperti > 0 ? "Manca un muro dove vedi rosso: punta lì e premi." : chiusa ? "Stanza chiusa: \(s.muri) muri" : s.muri == 0 ? "Non ho trovato muri. Punta dove un muro tocca terra e premi." : "Muri trovati: \(s.muri). Ne manca uno? Punta dove tocca terra e premi."
+        case .porte: return "Da dove entrano? Punta per terra in mezzo a una porta e premi. Segnate: \(s.porte)"
+        case .ripari: return s.aMeta ? "Adesso l'altro angolo davanti dello stesso mobile." : "Scegli il mobile, poi punta per terra un angolo davanti. Fatti: \(s.ripari)" }
     }
     var body: some View {
         ZStack {
-            Circle().stroke(g.miraVa ? Color.yellow : Color.gray, lineWidth: 2).frame(width: 26, height: 26)
+            Circle().stroke(g.miraVa ? Color.yellow : Color.gray, lineWidth: 2).frame(width: 26, height: 26).allowsHitTesting(false)
             VStack(spacing: 10) {
-                Text(g.avviso ?? spiega).font(.subheadline).multilineTextAlignment(.center).padding(12).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 14)); Spacer()
-                switch g.segni.passo {
+                Text(g.avviso ?? spiega).font(.subheadline).multilineTextAlignment(.center).padding(12).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 14))
+                if g.stato.passo == .muri, let t = g.tavola { HStack { Spacer(); DisegnoVivo(t: t, telefono: g.telefono).frame(width: 150, height: 150).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 14)) }.allowsHitTesting(false) }
+                Spacer()
+                switch g.stato.passo {
                 case .pavimento:
-                    if g.pavimentoVisto { Text("Colorati \(Int(g.segni.metriQuadri)) metri quadri").bold().padding(10).background(Color.black.opacity(0.65)).clipShape(Capsule()); HStack { Pulsante("Ricomincia", pieno: false) { g.annulla() }; Pulsante("Fatto") { g.avanti() }.opacity(g.segni.siVaAvanti ? 1 : 0.4) } }
+                    if g.pavimentoVisto { Text(g.stato.avanti ? "Metri quadri: \(g.stato.metri)   Muri: \(g.stato.muri)" : "Colora ancora un po' di pavimento").bold().padding(10).background(Color.black.opacity(0.65)).clipShape(Capsule()); HStack { Pulsante("Ricomincia", pieno: false) { g.annulla() }; Pulsante("Fatto") { g.avanti() }.opacity(g.stato.avanti ? 1 : 0.4) } }
                 case .muri:
-                    Pulsante("Qui c'è un muro", pieno: g.segni.muri.count < 3) { g.punto() }.opacity(g.miraVa ? 1 : 0.4)
-                    HStack { Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante("Togli muro", pieno: false) { g.togliMuro() }; Pulsante("Avanti", pieno: g.segni.muri.count >= 3) { g.avanti() } }
+                    if chiusa { HStack { Pulsante("Qui c'è un muro", pieno: false) { g.punto() }.opacity(g.miraVa ? 1 : 0.4); Pulsante("Togli muro", pieno: false) { g.togliMuro() }; Pulsante("Annulla", pieno: false) { g.annulla() } }; Pulsante("Avanti") { g.avanti() } }
+                    else { Pulsante("Qui c'è un muro") { g.punto() }.opacity(g.miraVa ? 1 : 0.4); HStack { Pulsante("Togli muro", pieno: false) { g.togliMuro() }; Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante("Avanti", pieno: false) { g.avanti() } } }
                 case .porte:
-                    Pulsante("Entrano da qui", pieno: g.segni.passaggi.isEmpty) { g.punto() }.opacity(g.miraVa ? 1 : 0.4); Pulsante("Gioca", pieno: !g.segni.passaggi.isEmpty) { g.pronta() }
+                    Pulsante("Entrano da qui", pieno: g.stato.porte == 0) { g.punto() }.opacity(g.miraVa ? 1 : 0.4); Pulsante("Gioca", pieno: g.stato.porte > 0) { g.pronta() }
                     HStack { Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante("Aggiungi ripari", pieno: false) { g.avanti() } }
                 case .ripari:
                     HStack { ForEach([Mobile.Tipo.divano, .letto, .armadio, .altro], id: \.self) { t in Button(t.nome) { g.tipo = t }.padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(g.tipo == t ? Color.black : Color.white).background(g.tipo == t ? Color.yellow : Color.black.opacity(0.6)).clipShape(Capsule()) } }
-                    HStack { Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante("Segna", pieno: false) { g.punto() }.opacity(g.miraVa ? 1 : 0.4) }; Pulsante("Gioca") { g.pronta() }.opacity(g.segni.siVaAvanti ? 1 : 0.4)
+                    HStack { Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante("Segna", pieno: false) { g.punto() }.opacity(g.miraVa ? 1 : 0.4) }; Pulsante("Gioca") { g.pronta() }.opacity(g.stato.avanti ? 1 : 0.4)
                 }
                 Button("Esci") { g.menu() }.font(.footnote)
             }.padding(16)
         }
-    }
-}
-struct Disegno: View { // la pianta vista dall'alto
-    let p: Pianta
-    var body: some View {
-        Canvas { c, m in
-            guard let (a, b) = p.bordi else { return }; let d = b - a, k = min((Float(m.width) - 20) / max(d.x, 0.5), (Float(m.height) - 20) / max(d.y, 0.5)), o = V2(Float(m.width), Float(m.height)) / 2 - (a + b) / 2 * k
-            func q(_ v: V2) -> CGPoint { let r = v * k + o; return CGPoint(x: CGFloat(r.x), y: CGFloat(r.y)) }
-            func riga(_ P: [V2], _ col: Color, _ w: CGFloat) { var l = Path(); l.addLines(P.map(q)); c.stroke(l, with: .color(col), lineWidth: w) }
-            for x in p.mobili { let u = x.largo / 2, v = x.fondo / 2; riga([V2(-u, -v), V2(u, -v), V2(u, v), V2(-u, v), V2(-u, -v)].map(x.fuori), .orange, 2) }
-            for x in p.pavimento ?? [] { let m = Segnatura.LATO / 2; riga([x - V2(m, 0), x + V2(m, 0)], .cyan.opacity(0.45), CGFloat(m * 2 * k)) }
-            for x in p.muri where x.finto != true { riga([x.a, x.b], .white, 3) }; for x in p.passaggi { riga([x.a, x.b], x.tipo == .finestra ? .cyan : .green, 6) }
-        }.frame(height: 170)
     }
 }
 struct Controlla: View {
@@ -114,10 +105,10 @@ struct Controlla: View {
         ZStack {
             Color.white.opacity(0.001).ignoresSafeArea().gesture(DragGesture(minimumDistance: 4).onChanged { v in g.trascina(v.translation.width - prima.width, v.translation.height - prima.height); prima = v.translation }.onEnded { _ in prima = .zero })
             VStack(spacing: 10) {
-                Text("Il disegno combacia con la stanza? Se no, trascinalo con un dito e giralo con i pulsanti.").font(.subheadline).multilineTextAlignment(.center).padding(12).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 14)); Spacer()
+                Text(g.avviso ?? "Il disegno combacia con la stanza? Se no, trascinalo con un dito e giralo con i pulsanti.").font(.subheadline).multilineTextAlignment(.center).padding(12).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 14)); Spacer()
                 HStack { ForEach([("rotate.left", "Gira a sinistra", 0), ("rotate.right", "Gira a destra", 1), ("arrow.up", "Alza", 2), ("arrow.down", "Abbassa", 3)], id: \.2) { x in Button { switch x.2 { case 0: g.gira(1); case 1: g.gira(-1); case 2: g.alza(0.02); default: g.alza(-0.02) } } label: { Image(systemName: x.0).font(.title3).frame(width: 52, height: 44).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 12)) }.buttonRepeatBehavior(.enabled).accessibilityLabel(x.1) } }
                 VStack(spacing: 10) {
-                    Disegno(p: g.pianta); Text("Porte: \(g.pianta.porte.count)   Mobili: \(g.pianta.mobili.count)").font(.footnote); if g.pianta.porte.isEmpty { Text("Non vedo porte: i soldati compariranno in giro per la stanza.").font(.footnote).foregroundStyle(Color.yellow).multilineTextAlignment(.center) }
+                    Disegno(t: Tavola(pianta: g.pianta)).frame(height: 170); Text("Porte: \(g.pianta.porte.count)   Mobili: \(g.pianta.mobili.count)").font(.footnote); if g.pianta.porte.isEmpty { Text("Non vedo porte: i soldati compariranno in giro per la stanza.").font(.footnote).foregroundStyle(Color.yellow).multilineTextAlignment(.center) }
                     TextField("Nome, per esempio Salotto", text: $nome).textFieldStyle(.roundedBorder); Pulsante("Va bene, gioca") { g.gioca(nome: nome) }; Button("Torna al menu") { g.menu() }.font(.footnote)
                 }.padding(16).background(Color.black.opacity(0.72)).clipShape(RoundedRectangle(cornerRadius: 20))
             }.padding(14)
@@ -125,18 +116,20 @@ struct Controlla: View {
     }
 }
 struct Mirino: View {
-    @ObservedObject var g: Gioco
+    @ObservedObject var g: Gioco; @GestureState private var premuto = false
+    private func velo(_ k: Double) -> some View { RadialGradient(colors: [.clear, .red.opacity(0.75)], center: .center, startRadius: 120, endRadius: 460).opacity(k).ignoresSafeArea().allowsHitTesting(false) }
     var body: some View {
         ZStack {
-            RadialGradient(colors: [.clear, .red.opacity(0.75)], center: .center, startRadius: 120, endRadius: 460).opacity(g.rosso).ignoresSafeArea().allowsHitTesting(false)
+            // con poca vita il bordo resta rosso, e sbiadisce quando riprendi fiato
+            velo(g.vita <= 1 ? 0.45 : g.vita == 2 ? 0.2 : 0).animation(.easeOut(duration: 0.5), value: g.vita); velo(g.rosso)
             ZStack { Circle().stroke(g.centro ? Color.red : Color.white.opacity(0.85), lineWidth: 2).frame(width: 34, height: 34); Circle().fill(g.centro ? Color.red : Color.white).frame(width: 4, height: 4) }.allowsHitTesting(false)
             if let f = g.freccia { Image(systemName: "chevron.up").font(.system(size: 34, weight: .black)).foregroundStyle(Color.red).offset(y: -115).rotationEffect(.degrees(f)).allowsHitTesting(false) }
             VStack {
-                HStack { HStack(spacing: 3) { ForEach(0..<5, id: \.self) { i in Image(systemName: i < g.vita ? "heart.fill" : "heart").foregroundStyle(Color.red) } }.accessibilityElement(children: .ignore).accessibilityLabel("Vita \(g.vita) su 5"); Spacer(); Text("Soldati \(g.restanti)").bold(); Button { g.menu() } label: { Image(systemName: "xmark").padding(10) }.accessibilityLabel("Esci") }.padding(12).background(Color.black.opacity(0.45)).clipShape(Capsule())
+                HStack { HStack(spacing: 3) { ForEach(0..<Int(Partita.VITA), id: \.self) { i in Image(systemName: i < g.vita ? "heart.fill" : "heart").foregroundStyle(Color.red) } }.animation(.easeOut(duration: 0.3), value: g.vita).accessibilityElement(children: .ignore).accessibilityLabel("Vita \(g.vita) su \(Int(Partita.VITA))"); Spacer(); Text("Soldati \(g.restanti)").bold(); Button { g.menu() } label: { Image(systemName: "xmark").padding(10) }.accessibilityLabel("Esci") }.padding(12).background(Color.black.opacity(0.45)).clipShape(Capsule())
                 if let a = g.avviso { Text(a).bold().padding(10).background(Color.black.opacity(0.65)).clipShape(Capsule()) }; Spacer()
                 HStack(alignment: .bottom) {
                     Button { g.ricaricaOra() } label: { VStack { Text(g.ricarica ? "…" : "\(g.colpi)").font(.title).bold(); Text("Ricarica").font(.caption) }.frame(width: 84, height: 84).background(Color.black.opacity(0.5)).clipShape(Circle()) }.foregroundStyle(g.colpi < 8 ? Color.yellow : Color.white); Spacer()
-                    Image(systemName: "scope").font(.system(size: 46)).frame(width: 118, height: 118).background(Color.red.opacity(0.75)).clipShape(Circle()).gesture(DragGesture(minimumDistance: 0).onChanged { _ in g.grilletto = true }.onEnded { _ in g.grilletto = false }).accessibilityLabel("Spara")
+                    Image(systemName: "scope").font(.system(size: 46)).frame(width: 118, height: 118).background(Color.red.opacity(0.75)).clipShape(Circle()).gesture(DragGesture(minimumDistance: 0).updating($premuto) { _, giu, _ in giu = true }).onChange(of: premuto) { _, giu in g.grilletto = giu }.accessibilityLabel("Spara")
                 }
             }.padding(18)
         }.onDisappear { g.grilletto = false }
