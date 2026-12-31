@@ -11,6 +11,8 @@ struct Segnatura {
     /// i contorni del pavimento che il telefono ha visto davvero: fuori da li' non si colora
     var contorni: [[V2]] = []
     var terra: Float = 0
+    /// i pezzi di bordo del pavimento che non hanno ancora un muro
+    var scoperti: [Muro] { [] }
     var metriQuadri: Float { Float(caselle.count) * Self.LATO * Self.LATO }
     var pavimento: [V2] { caselle.keys.sorted { ($0.z, $0.x) < ($1.z, $1.x) }.map(Self.centro) }
     var pianta: Pianta { Pianta(terra: terra, muri: muri + ali.flatMap { $0 }, passaggi: passaggi, mobili: mobili, pavimento: pavimento) }
