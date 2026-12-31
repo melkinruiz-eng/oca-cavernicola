@@ -13,7 +13,7 @@ import UIKit
     @Published var schermo = Schermo.menu; @Published var stanze: [Salvata] = Archivio.tutte(); @Published var errore: String?; @Published var avviso: String?
     @Published var pianta = Pianta(); @Published var segni = Segnatura(); @Published var tipo = Mobile.Tipo.divano; @Published var miraVa = false; @Published var pavimentoVisto = false; @Published var sulMobile = false; @Published var sulMuro = false; @Published var fermoTroppo = false
     @Published var vita = 5; @Published var colpi = Gioco.CARICATORE; @Published var restanti = 0; @Published var ricarica = false; @Published var rosso = 0.0; @Published var freccia: Double?; @Published var centro = false
-    let difficolta = 6
+    let difficolta = 10
     private(set) var scena: Scena?; private(set) var vistaScansione: RoomCaptureView?; private let ascolto = AscoltoScansione(), suoni = Suoni()
     private var sessione: ARSession?, modelli: Modelli?, partita: Partita?, giro: Cancellable?, aperta: UUID?, mappa: ARWorldMap?, mirato: V2?, attesa: Float = 0, cadenza: Float = 0, tRicarica: Float = 0, nuova = false, giroScansione = 0, stabile: Float = 0, giu: Float = 0, quotaPrima: Float = 99, vecchie = 0, ridipingi: Float = 0, guarda: Float = 0
     var grilletto = false
@@ -134,7 +134,7 @@ import UIKit
         suoni.orecchio(o, avanti: avanti, alto: alto); if rosso > 0 { rosso = max(0, rosso - Double(dt) * 1.6) }
         cadenza -= dt; if ricarica { tRicarica -= dt; if tRicarica <= 0 { ricarica = false; colpi = Self.CARICATORE; suoni.suona("vuoto") } }
         if grilletto && !ricarica && cadenza <= 0 { if colpi > 0 { cadenza = 0.13; colpi -= 1; spara(sc, p, o, avanti, alto) } else { cadenza = 0.3; suoni.suona("vuoto"); ricaricaOra() } }
-        for x in p.passo(dt, occhio: o) {
+        for x in p.passo(dt, occhio: o, verso: avanti) {
             switch x {
             case .entra(let n): if let M = modelli { sc.entra(n, M) }; suoni.suona("radio", n.s.fuori(V3(0, 1.4, 0)), forza: 0.7)
             case .sparo(let n, let colpito, let d): sc.sparo(n, verso: d); suoni.suona("sparo", n.s.bocca); if colpito { rosso = 1; ferita.notificationOccurred(.error) } else { suoni.suona("fischio", o + d.croce(.su).unitario * 0.4, forza: 0.7) }

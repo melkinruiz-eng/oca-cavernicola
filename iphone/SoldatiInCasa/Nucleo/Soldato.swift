@@ -16,6 +16,8 @@ final class Soldato {
     var pos = V3(0, 0, 0), dir: Float = 0, vel: Float = 0, t: Float
     private(set) var mira: Float = 0; var vuoleMira = false
     private(set) var basso = Basso.su
+    /// 1 = movimenti da parata; di piu' = scattante. Sopra 1 sa anche correre di lato e all'indietro tenendoti sotto mira
+    var rapido: Float = 1; private(set) var indietro = false; private var scelta: V3?
     /// 1 = si rannicchia sotto il bordo del riparo
     var acquattato = false; private var acq: Float = 0
     var meta: V3?; var ritmo = Ritmo.passo; var vita = 3; var sguardo = V3(0, 1.6, 3); var eventi: [Evento] = []
@@ -83,24 +85,25 @@ final class Soldato {
         let dt = min(dt0, 0.05); t += dt; if caduto { crolla(dt); return }
         let C = D.clip, dist = meta.map { ($0.piano).dista(pos.piano) } ?? 0, vMax = C[ritmo.rawValue]!.vel
         if meta != nil && dist < 0.12 { meta = nil; eventi.append(.arrivato) }
-        let curva = meta.map { abs(scarto(atan2($0.x - pos.x, $0.z - pos.z), dir)) } ?? 0 // nelle curve strette rallenta, se no sbanda contro i muri
-        let vuole = meta != nil && basso == .su ? min(vMax, 0.35 + dist * 1.6) * limita(1.5 - curva * 1.3, 0.12, 1) : 0; vel += (vuole - vel) * dolce(dt, 5); if vel < 0.03 && vuole == 0 { vel = 0 }
+        if let m = meta, vuoleMira, rapido > 1 { let d = abs(scarto(atan2(m.x - pos.x, m.z - pos.z), atan2(occhio.x - pos.x, occhio.z - pos.z))); indietro = m == scelta ? d > (indietro ? 0.7 : 2.5) : d > 1.9; scelta = m } else { indietro = false; scelta = nil } // se deve allontanarsi non ti volta le spalle
+        let curva = meta.map { abs(scarto(atan2($0.x - pos.x, $0.z - pos.z) + (indietro ? .pi : 0), dir)) } ?? 0 // nelle curve strette rallenta, se no sbanda contro i muri
+        let v0 = min(vMax, indietro ? 1.9 : 9); let vuole = meta != nil && basso == .su ? min(v0, 0.35 + dist * 1.6 * rapido) * limita(1.5 - curva * 1.3, 0.12, 1) : 0; vel += (vuole - vel) * dolce(dt, 5 * rapido); if vel < 0.03 && vuole == 0 { vel = 0 }
         // da fermo guarda verso di te, quando cammina guarda dove va
-        let fermo = meta == nil, verso = meta.map { atan2($0.x - pos.x, $0.z - pos.z) } ?? atan2(occhio.x - pos.x, occhio.z - pos.z); var g = scarto(verso, dir)
+        let fermo = meta == nil, verso = meta.map { atan2($0.x - pos.x, $0.z - pos.z) + (indietro ? .pi : 0) } ?? atan2(occhio.x - pos.x, occhio.z - pos.z); var g = scarto(verso, dir)
         if fermo && abs(g) < 0.35 && !gira_ { g = 0 } else { gira_ = fermo && abs(g) > 0.06 }
-        let gm = limita(g * 4, -2.6, 2.6) * (basso == .su ? 1 : 0.5); dir += gm * dt; let girando: Float = fermo && abs(gm) > 0.2 ? 0.55 : 0
-        pos.x += sin(dir) * vel * dt; pos.z += cos(dir) * vel * dt
+        let gm = limita(g * (rapido > 1 ? 11 : 4), rapido > 1 ? -8 : -2.6, rapido > 1 ? 8 : 2.6) * (basso == .su ? 1 : 0.5); dir += gm * dt; let girando: Float = fermo && abs(gm) > 0.2 ? 0.55 : 0
+        let avanza = indietro ? -vel : vel; pos.x += sin(dir) * avanza * dt; pos.z += cos(dir) * avanza * dt
         // quale movimento, e quanto
         var w: [String: Float] = [:]; let v = max(vel, girando * 0.8)
-        if basso == .scende { tg += dt / (C["giu"]!.dur / 2.3); w["giu"] = 1; if tg >= 1 { basso = .ginocchio; pesi = ["ginocchio": 1] } } else if basso == .sale { tg += dt / (C["su"]!.dur / 2.3); w["su"] = 1; if tg >= 1 { basso = .su; pesi = ["fermo": 1] } }
+        if basso == .scende { tg += rapido > 1 ? dt / 0.4 : dt / (C["giu"]!.dur / 2.3); w["giu"] = 1; if tg >= 1 { basso = .ginocchio; pesi = ["ginocchio": 1] } } else if basso == .sale { tg += rapido > 1 ? dt / 0.42 : dt / (C["su"]!.dur / 2.3); w["su"] = 1; if tg >= 1 { basso = .su; pesi = ["fermo": 1] } }
         if basso == .ginocchio { w["ginocchio", default: 0] = 1 } else if basso == .su {
             let S: [(String, Float)] = [("fermo", 0)] + ["lento", "passo", "svelto", "corsa"].map { ($0, C[$0]!.vel) }; var i = 0; while i < 3 && v > S[i + 1].1 { i += 1 }
             let k = limita((v - S[i].1) / (S[i + 1].1 - S[i].1), 0, 1); w[S[i].0] = 1 - k; w[S[i + 1].0, default: 0] += k
         }
         let TUTTI = ["fermo", "lento", "passo", "svelto", "corsa", "giu", "ginocchio", "su"]
-        for n in TUTTI { let p = pesi[n] ?? 0; var q = p + ((w[n] ?? 0) - p) * dolce(dt, n == "giu" || n == "su" ? 14 : 9); if q < 0.004 { q = 0 }; pesi[n] = q }
+        for n in TUTTI { let p = pesi[n] ?? 0; var q = p + ((w[n] ?? 0) - p) * dolce(dt, (n == "giu" || n == "su" ? 14 : 9) * rapido); if q < 0.004 { q = 0 }; pesi[n] = q }
         var cad: Float = 0, pc: Float = 0; for n in ["lento", "passo", "svelto", "corsa"] { let p = pesi[n]!; if p > 0 { pc += p; cad += p * v / C[n]!.vel / C[n]!.dur } }
-        let prima = fase; if pc > 0 { fase += dt * limita(cad / pc, 0.35, 2.2) }; if pc > 0.3 && floor(prima * 2 + 0.55) != floor(fase * 2 + 0.55) { eventi.append(.passo) }
+        let prima = fase; if pc > 0 { fase += dt * limita(cad / pc, 0.35, 2.2) * (indietro ? -1 : 1) }; if pc > 0.3 && floor(prima * 2 + 0.55) != floor(fase * 2 + 0.55) { eventi.append(.passo) }
         let fz = fase - floor(fase); var fatto: Float = 0
         for n in TUTTI {
             let p = pesi[n]!; if p == 0 { continue }; let q: Float
@@ -111,21 +114,24 @@ final class Soldato {
         P[0] = V3(buf[N * 4], buf[N * 4 + 1], buf[N * 4 + 2]); catena(); posa(dt, occhio)
     }
     private func posa(_ dt: Float, _ occhio: V3) {
-        let inPiedi = limita((P[0].y - 0.55) / 0.3, 0, 1), piano = 1 - limita((vel - 1.6) / 1, 0, 1); mira += ((vuoleMira ? 1 : 0) - mira) * dolce(dt, vuoleMira ? 9 : 5); rinculo *= exp(-dt * 13); acq += ((acquattato && basso == .ginocchio ? 1 : 0) - acq) * dolce(dt, 6)
-        let m = mira * mira * (3 - 2 * mira); sguardo = sguardo.verso(dentro(occhio), dolce(dt, 6))
+        let inPiedi = limita((P[0].y - 0.55) / 0.3, 0, 1), piano = 1 - limita((vel - 1.6) / 1, 0, 1); mira += ((vuoleMira ? 1 : 0) - mira) * dolce(dt, (vuoleMira ? 9 : 5) * rapido); rinculo *= exp(-dt * 13); acq += ((acquattato && basso == .ginocchio ? 1 : 0) - acq) * dolce(dt, 6)
+        let m = mira * mira * (3 - 2 * mira); sguardo = sguardo.verso(dentro(occhio), dolce(dt, rapido > 1 ? 16 : 6))
         colpoV += colpo * (-140 * dt); colpoV *= exp(-dt * 13); colpo += colpoV * dt // molla della botta ricevuta
         // gambe piu' larghe e ginocchia un po' piegate, come chi e' pronto a scattare
         var S: [String: (p: V3, r: Quat)] = [:]; for l in ["L", "R"] { S[l] = (P[i(l + " Foot")], R[i(l + " Foot")]) }
         let fermo = inPiedi * (1 - limita(vel / 0.5, 0, 1)) * (gira_ ? 0.3 : 1), l0 = largo ?? 1, pi = l0 + (fermo - l0) * dolce(dt, 5); largo = pi
         P[0].y -= (0.03 - 0.005 * pi + 0.1 * limita(colpo.y, 0, 0.5)) * inPiedi; P[0].z -= 0.02 * pi; P[0].x += sin(t * 0.7) * 0.008 * pi; catena(1)
-        if inPiedi > 0.02 { for l in ["L", "R"] {
-            let s: Float = l == "L" ? 1 : -1; var q = S[l]!; q.p.x += s * 0.05 * pi; q.p.z += s * 0.12 * pi; q.r = Quat(asse: .su, (l == "L" ? 0.12 : -0.5) * pi) * q.r
-            arto(l + " Thigh", l + " Calf", l + " Foot", q.p, R[0].gira(V3(s * 0.18, 0, 1)), nil); metti(l + " Foot", q.r)
-        } }
+        // quando corre di lato il bacino si gira a meta' strada verso di te, i piedi restano nella direzione della corsa
+        let R0 = R[0], corsaMira = rapido > 1 ? m * limita(vel / 0.6, 0, 1) : 0; if corsaMira > 0.01 { P[0].y -= 0.075 * corsaMira; let c = P[0]; L[0] = Quat(asse: .su, limita(atan2(sguardo.x - c.x, sguardo.z - c.z) * 0.22, -0.32, 0.32) * corsaMira) * L[0]; catena(); P[0] = c; catena(1) }
         // il busto si gira verso di te
         let G0 = sguardo, petto = osso("Spine2"), aY = atan2(G0.x - petto.x, G0.z - petto.z), aP = atan2(G0.y - petto.y - 0.2, hypotf(G0.x - petto.x, G0.z - petto.z)), f = R[i("Spine2")].gira(.avanti), ora = atan2(f.x, f.z)
-        let segue = limita(0.35 + 0.65 * m, 0, 1), dy = limita((limita(aY, -1.1, 1.1) - ora - 0.22 * m) * segue, -1, 1), su = asin(limita(f.y, -1, 1)), dp = limita(-(aP * 0.6 * m - 0.1 * piano - 0.04 * m) + su * 0.8 * m, -0.7, 0.7)
+        let segue = limita(0.35 + 0.65 * m, 0, 1), dy = limita((limita(aY, -1.1 - 0.4 * corsaMira, 1.1 + 0.4 * corsaMira) - ora - 0.22 * m) * segue, -1 - 0.25 * corsaMira, 1 + 0.25 * corsaMira), su = asin(limita(f.y, -1, 1)), dp = limita(-(aP * 0.6 * m - 0.1 * piano - 0.04 * m) + su * 0.8 * m, -0.7, 0.7)
         for n in ["Spine", "Spine1", "Spine2"] { gira(n, Quat(asse: .su, dy / 3 + colpo.x * 0.5) * Quat(asse: .lato, dp / 3 - colpo.z * 0.45 + acq * 0.34)) }
+        // le gambe dopo il busto: nello scheletro sono attaccate alla schiena, che girandosi le porterebbe con se'
+        if inPiedi > 0.02 { for l in ["L", "R"] {
+            let s: Float = l == "L" ? 1 : -1; var q = S[l]!; q.p.x += s * 0.05 * pi; q.p.z += s * 0.12 * pi; q.r = Quat(asse: .su, (l == "L" ? 0.12 : -0.5) * pi) * q.r
+            arto(l + " Thigh", l + " Calf", l + " Foot", q.p, R0.gira(V3(s * 0.18, 0, 1)), nil); metti(l + " Foot", q.r)
+        } }
         // testa e occhi
         let T = osso("Head"), hy = atan2(G0.x - T.x, G0.z - T.z), hp = atan2(G0.y - T.y - 0.1, hypotf(G0.x - T.x, G0.z - T.z)), pf = R[i("Spine2")].gira(.avanti), py = atan2(pf.x, pf.z), ey = py + limita(scarto(hy, py), -1.15, 1.15)
         let G = Quat(alzo: -limita(hp, -0.7, 0.6) + 0.07 * m - colpo.z * 0.8, giro: ey + colpo.x * 0.6, rollio: -0.1 * m + sin(t * 0.43) * 0.02)

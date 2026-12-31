@@ -18,7 +18,7 @@ Il simulatore non basta: l'app usa la fotocamera.
 ## Per giocare
 
 - Apri le porte da cui possono entrare e accendi la luce.
-- Senza sensore: "Prepara una stanza nuova", colora il pavimento libero guardando anche i muri (quelli riconosciuti si illuminano), premi "Fatto", aggiungi i muri mancanti con un punto, segna da dove entrano e premi "Gioca".
+- Senza sensore: "Prepara una stanza nuova", colora il pavimento libero, poi segui con il telefono la linea dove ogni muro tocca terra: il muro nasce da solo e si illumina. Premi "Fatto", controlla i muri ("Togli muro" se uno è sbagliato, un punto se ne manca uno), segna da dove entrano e premi "Gioca".
 - Con il sensore (iPhone Pro): "Scansiona una stanza nuova", gira piano, inquadra muri, porte e mobili, poi "Fatto".
 - Controlla che le righe combacino con la stanza, dai un nome e gioca.
 - La volta dopo scegli la stanza dal menu e inquadra il punto da cui avevi cominciato.

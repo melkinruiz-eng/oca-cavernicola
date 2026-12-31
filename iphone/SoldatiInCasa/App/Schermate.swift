@@ -67,8 +67,8 @@ struct Segna: View {
     var spiega: String {
         if !g.pavimentoVisto { return "Inquadra il pavimento libero e muovi piano il telefono: lo cerco io." }
         switch g.segni.passo {
-        case .pavimento: return g.sulMuro ? "Qui c'è un muro: oltre non coloro." : g.sulMobile ? "Questo non è pavimento: salto." : "Passa il telefono sul pavimento e guarda anche i muri: quelli che riconosco si illuminano."
-        case .muri: return "Muri trovati: \(g.segni.muri.count). Ne manca uno? Mettiti dritto davanti, punta dove tocca terra e premi."
+        case .pavimento: return g.sulMuro ? "Qui c'è un muro: oltre non coloro." : g.sulMobile ? "Questo non è pavimento: salto." : "Passa il telefono sul pavimento, poi segui la linea dove il muro tocca terra: il muro nasce da solo."
+        case .muri: return "Muri trovati: \(g.segni.muri.count). Se sono giusti premi Avanti. Ne manca uno? Punta dove tocca terra e premi."
         case .porte: return "Da dove entrano? Punta per terra in mezzo a una porta e premi. Segnate: \(g.segni.passaggi.count)"
         case .ripari: return g.segni.primo == nil ? "Scegli il mobile, poi punta per terra un angolo davanti. Fatti: \(g.segni.mobili.count)" : "Adesso l'altro angolo davanti dello stesso mobile." }
     }
