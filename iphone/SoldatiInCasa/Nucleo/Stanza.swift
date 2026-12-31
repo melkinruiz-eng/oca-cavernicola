@@ -96,7 +96,7 @@ final class Stanza {
     private func cella(_ p: V2) -> Int? { let q = (p - o) / Self.LATO; if q.x < 0 || q.y < 0 { return nil }; let x = Int(q.x), z = Int(q.y); return x < nx && z < nz ? z * nx + x : nil }
     func dentro(_ p: V2) -> Bool { cella(p).map { interna[$0] } ?? false }
     func siCammina(_ p: V2) -> Bool { cella(p).map { libera[$0] } ?? false }
-    var metriQuadri: Float { Float(interna.filter { $0 }.count) * Self.LATO * Self.LATO }
+    private(set) lazy var metriQuadri: Float = { Float(interna.filter { $0 }.count) * Self.LATO * Self.LATO }()
     func vicina(_ p: V2, entro: Float = 1.5, interna solo: Bool = false) -> V2? {
         if let c = cella(p), libera[c], !solo || interna[c] { return p }; var best: V2?, d = entro; let r = Int(entro / Self.LATO) + 1, q = (p - o) / Self.LATO, cx = Int(q.x), cz = Int(q.y)
         for z in max(0, cz - r)...max(0, min(nz - 1, cz + r)) { for x in max(0, cx - r)...max(0, min(nx - 1, cx + r)) { let i = z * nx + x; if !libera[i] || (solo && !interna[i]) { continue }; let e = punto(i).dista(p); if e < d { d = e; best = punto(i) } } }
