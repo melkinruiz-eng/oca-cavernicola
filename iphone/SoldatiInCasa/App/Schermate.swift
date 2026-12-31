@@ -1,0 +1,133 @@
+// Le schermate sopra la fotocamera.
+import ARKit
+import RealityKit
+import SwiftUI
+
+struct VistaAR: UIViewRepresentable { let vista: ARView; func makeUIView(context: Context) -> ARView { vista }; func updateUIView(_ v: ARView, context: Context) {} }
+
+struct Tutto: View {
+    @StateObject private var g = Gioco()
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if let v = g.vistaScansione { VistaScansione(vista: v).ignoresSafeArea() } else if let s = g.scena { VistaAR(vista: s.vista).id(ObjectIdentifier(s)).ignoresSafeArea() }
+            switch g.schermo {
+            case .menu: Menu0(g: g)
+            case .scansione: Scansiona(g: g)
+            case .elabora: Cartello("Metto insieme la stanza…") { ProgressView() }
+            case .segna: Segna(g: g)
+            case .ritrova: Ritrova(g: g)
+            case .controlla: Controlla(g: g, nome: g.pianta.nome == "Stanza" ? "" : g.pianta.nome)
+            case .gioca: Mirino(g: g)
+            case .fine(let vinta): Fine(g: g, vinta: vinta)
+            }
+        }
+        .alert("Attenzione", isPresented: Binding(get: { g.errore != nil }, set: { if !$0 { g.errore = nil } })) { Button("Va bene") { g.errore = nil } } message: { Text(g.errore ?? "") }
+    }
+}
+
+struct Pulsante: View {
+    let testo: String; var pieno = true; let fai: () -> Void
+    init(_ t: String, pieno: Bool = true, fai: @escaping () -> Void) { testo = t; self.pieno = pieno; self.fai = fai }
+    var body: some View { Button(action: fai) { Text(testo).font(.headline).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 15).padding(.horizontal, 10).foregroundStyle(pieno ? Color.black : Color.white).background(pieno ? Color.yellow : Color.white.opacity(0.18)).clipShape(RoundedRectangle(cornerRadius: 14)) } }
+}
+struct Cartello<C: View>: View {
+    let testo: String; let sotto: C
+    init(_ t: String, @ViewBuilder sotto: () -> C) { testo = t; self.sotto = sotto() }
+    var body: some View { VStack(spacing: 14) { Text(testo).font(.title3).bold().multilineTextAlignment(.center); sotto }.padding(20).frame(maxWidth: 360).background(Color.black.opacity(0.72)).clipShape(RoundedRectangle(cornerRadius: 20)).padding(16) }
+}
+
+struct Menu0: View {
+    @ObservedObject var g: Gioco; @State private var via: Salvata?; @State private var crediti = false
+    var body: some View {
+        ScrollView { VStack(spacing: 14) {
+            Text("SOLDATI IN CASA").font(.system(size: 34, weight: .black)).multilineTextAlignment(.center).padding(.top, 60)
+            Text("Entrano dalle porte di casa tua e si riparano dietro i tuoi mobili.").foregroundStyle(Color.gray).multilineTextAlignment(.center)
+            ForEach(g.stanze) { s in HStack { Pulsante("Gioca in: " + s.pianta.nome) { g.riapri(s) }; Button { via = s } label: { Image(systemName: "trash").padding(14) }.accessibilityLabel("Togli " + s.pianta.nome) } }
+            Pulsante(g.scansiona ? "Scansiona una stanza nuova" : "Segna una stanza nuova", pieno: g.stanze.isEmpty) { g.nuovaStanza() }
+            if g.scansiona { Button("Preferisco segnarla a mano") { g.nuovaStanza(aMano: true) }.font(.subheadline).padding(6) } else { Text("Questo iPhone non ha il sensore per scansionare da solo: la stanza si segna in un minuto, puntando gli angoli.").font(.footnote).foregroundStyle(Color.gray).multilineTextAlignment(.center) }
+            Text("Lascia aperte le porte da cui possono entrare. Guarda dove metti i piedi e tieni libero lo spazio intorno a te.").font(.footnote).foregroundStyle(Color.gray).multilineTextAlignment(.center).padding(.top, 8)
+            Button("Crediti") { crediti = true }.font(.footnote).padding(.top, 10)
+        }.padding(24) }.background(Color.black)
+        .alert("Togliere questa stanza?", isPresented: Binding(get: { via != nil }, set: { if !$0 { via = nil } })) { Button("Togli", role: .destructive) { if let v = via { g.butta(v) }; via = nil }; Button("No", role: .cancel) { via = nil } } message: { Text(via?.pianta.nome ?? "") }
+        .sheet(isPresented: $crediti) { ScrollView { Text(Self.testo).font(.footnote).padding(24) } }
+    }
+    static var testo: String { Bundle.main.url(forResource: "crediti", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "" }
+}
+struct Scansiona: View {
+    @ObservedObject var g: Gioco
+    var body: some View { VStack { HStack { Button("Esci") { g.menu() }.padding(12).background(Color.black.opacity(0.6)).clipShape(Capsule()); Spacer() }; Spacer(); Text("Gira piano per la stanza e inquadra muri, porte e mobili. Quando è tutta disegnata, premi Fatto.").font(.subheadline).multilineTextAlignment(.center).padding(12).background(Color.black.opacity(0.6)).clipShape(RoundedRectangle(cornerRadius: 14)); Pulsante("Fatto") { g.finisciScansione() } }.padding(18) }
+}
+struct Ritrova: View {
+    @ObservedObject var g: Gioco
+    var body: some View { VStack { Spacer(); Cartello(g.avviso ?? "Cerco la stanza…") { if g.fermoTroppo { Text("Non la riconosco: forse è cambiata la luce, o qualche mobile.").font(.footnote).multilineTextAlignment(.center); Pulsante("La sistemo io a mano") { g.aMano() }; Pulsante("Scansiono di nuovo", pieno: false) { g.nuovaStanza() } }; Button("Torna al menu") { g.menu() } } } }
+}
+struct Segna: View {
+    @ObservedObject var g: Gioco
+    var spiega: String { switch g.segni.passo {
+        case .angoli: g.segni.angoli.isEmpty ? "Inquadra il pavimento, poi punta il primo angolo della stanza e premi Segna." : "Gira sempre dallo stesso lato e segna gli altri angoli. Fatti: \(g.segni.angoli.count)"
+        case .porte: g.segni.primo == nil ? "Ora le porte: punta in basso un lato della porta. Fatte: \(g.segni.passaggi.count)" : "Adesso l'altro lato della stessa porta."
+        case .mobili: g.segni.primo == nil ? "I mobili: scegli quale, poi punta per terra un angolo davanti. Fatti: \(g.segni.mobili.count)" : "Adesso l'altro angolo davanti dello stesso mobile." } }
+    var body: some View {
+        ZStack {
+            Circle().stroke(g.miraVa ? Color.yellow : Color.gray, lineWidth: 2).frame(width: 26, height: 26)
+            VStack(spacing: 10) {
+                Text(g.avviso ?? spiega).font(.subheadline).multilineTextAlignment(.center).padding(12).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 14)); Spacer()
+                if g.segni.passo == .mobili { ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach(Mobile.Tipo.allCases, id: \.self) { t in Button(t.nome) { g.tipo = t }.padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(g.tipo == t ? Color.black : Color.white).background(g.tipo == t ? Color.yellow : Color.black.opacity(0.6)).clipShape(Capsule()) } } } }
+                Pulsante("Segna") { g.punto() }.opacity(g.miraVa ? 1 : 0.4)
+                HStack { Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante(g.segni.passo == .angoli ? "Chiudi la stanza" : g.segni.passo == .porte ? "Porte finite" : "Finito", pieno: false) { g.avanti() }.opacity(g.segni.siVaAvanti ? 1 : 0.4) }
+                Button("Esci") { g.menu() }.font(.footnote)
+            }.padding(16)
+        }
+    }
+}
+struct Disegno: View { // la pianta vista dall'alto
+    let p: Pianta
+    var body: some View {
+        Canvas { c, m in
+            guard let (a, b) = p.bordi else { return }; let d = b - a, k = min((Float(m.width) - 20) / max(d.x, 0.5), (Float(m.height) - 20) / max(d.y, 0.5)), o = V2(Float(m.width), Float(m.height)) / 2 - (a + b) / 2 * k
+            func q(_ v: V2) -> CGPoint { let r = v * k + o; return CGPoint(x: CGFloat(r.x), y: CGFloat(r.y)) }
+            func riga(_ P: [V2], _ col: Color, _ w: CGFloat) { var l = Path(); l.addLines(P.map(q)); c.stroke(l, with: .color(col), lineWidth: w) }
+            for x in p.mobili { let u = x.largo / 2, v = x.fondo / 2; riga([V2(-u, -v), V2(u, -v), V2(u, v), V2(-u, v), V2(-u, -v)].map(x.fuori), .orange, 2) }
+            for x in p.muri { riga([x.a, x.b], .white, 3) }; for x in p.passaggi { riga([x.a, x.b], x.tipo == .finestra ? .cyan : .green, 6) }
+        }.frame(height: 170)
+    }
+}
+struct Controlla: View {
+    @ObservedObject var g: Gioco; @State var nome: String; @State private var prima = CGSize.zero
+    var body: some View {
+        ZStack {
+            Color.white.opacity(0.001).ignoresSafeArea().gesture(DragGesture(minimumDistance: 4).onChanged { v in g.trascina(v.translation.width - prima.width, v.translation.height - prima.height); prima = v.translation }.onEnded { _ in prima = .zero })
+            VStack(spacing: 10) {
+                Text("Le righe combaciano con la stanza? Se no, trascinale con un dito e girale con i pulsanti.").font(.subheadline).multilineTextAlignment(.center).padding(12).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 14)); Spacer()
+                HStack { ForEach([("rotate.left", "Gira a sinistra", 0), ("rotate.right", "Gira a destra", 1), ("arrow.up", "Alza", 2), ("arrow.down", "Abbassa", 3)], id: \.2) { x in Button { switch x.2 { case 0: g.gira(1); case 1: g.gira(-1); case 2: g.alza(0.02); default: g.alza(-0.02) } } label: { Image(systemName: x.0).font(.title3).frame(width: 52, height: 44).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 12)) }.buttonRepeatBehavior(.enabled).accessibilityLabel(x.1) } }
+                VStack(spacing: 10) {
+                    Disegno(p: g.pianta); Text("Porte: \(g.pianta.porte.count)   Mobili: \(g.pianta.mobili.count)").font(.footnote); if g.pianta.porte.isEmpty { Text("Non vedo porte: i soldati compariranno in giro per la stanza.").font(.footnote).foregroundStyle(Color.yellow).multilineTextAlignment(.center) }
+                    TextField("Nome, per esempio Salotto", text: $nome).textFieldStyle(.roundedBorder); Pulsante("Va bene, gioca") { g.gioca(nome: nome) }; Button("Torna al menu") { g.menu() }.font(.footnote)
+                }.padding(16).background(Color.black.opacity(0.72)).clipShape(RoundedRectangle(cornerRadius: 20))
+            }.padding(14)
+        }
+    }
+}
+struct Mirino: View {
+    @ObservedObject var g: Gioco
+    var body: some View {
+        ZStack {
+            RadialGradient(colors: [.clear, .red.opacity(0.75)], center: .center, startRadius: 120, endRadius: 460).opacity(g.rosso).ignoresSafeArea().allowsHitTesting(false)
+            ZStack { Circle().stroke(g.centro ? Color.red : Color.white.opacity(0.85), lineWidth: 2).frame(width: 34, height: 34); Circle().fill(g.centro ? Color.red : Color.white).frame(width: 4, height: 4) }.allowsHitTesting(false)
+            if let f = g.freccia { Image(systemName: "chevron.up").font(.system(size: 34, weight: .black)).foregroundStyle(Color.red).offset(y: -115).rotationEffect(.degrees(f)).allowsHitTesting(false) }
+            VStack {
+                HStack { HStack(spacing: 3) { ForEach(0..<5, id: \.self) { i in Image(systemName: i < g.vita ? "heart.fill" : "heart").foregroundStyle(Color.red) } }.accessibilityElement(children: .ignore).accessibilityLabel("Vita \(g.vita) su 5"); Spacer(); Text("Soldati \(g.restanti)").bold(); Button { g.menu() } label: { Image(systemName: "xmark").padding(10) }.accessibilityLabel("Esci") }.padding(12).background(Color.black.opacity(0.45)).clipShape(Capsule())
+                if let a = g.avviso { Text(a).bold().padding(10).background(Color.black.opacity(0.65)).clipShape(Capsule()) }; Spacer()
+                HStack(alignment: .bottom) {
+                    Button { g.ricaricaOra() } label: { VStack { Text(g.ricarica ? "…" : "\(g.colpi)").font(.title).bold(); Text("Ricarica").font(.caption) }.frame(width: 84, height: 84).background(Color.black.opacity(0.5)).clipShape(Circle()) }.foregroundStyle(g.colpi < 8 ? Color.yellow : Color.white); Spacer()
+                    Image(systemName: "scope").font(.system(size: 46)).frame(width: 118, height: 118).background(Color.red.opacity(0.75)).clipShape(Circle()).gesture(DragGesture(minimumDistance: 0).onChanged { _ in g.grilletto = true }.onEnded { _ in g.grilletto = false }).accessibilityLabel("Spara")
+                }
+            }.padding(18)
+        }.onDisappear { g.grilletto = false }
+    }
+}
+struct Fine: View {
+    @ObservedObject var g: Gioco; let vinta: Bool
+    var body: some View { Cartello(vinta ? "Casa libera!" : "Ti hanno preso") { Text(vinta ? "Li hai fermati tutti." : "Ne restavano \(g.restanti). Quando un soldato punta, spostati: ti manca.").multilineTextAlignment(.center); Pulsante("Gioca ancora") { g.comincia() }; Button("Torna al menu") { g.menu() } } }
+}
