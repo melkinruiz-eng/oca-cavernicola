@@ -56,7 +56,7 @@ final class Stanza {
     struct Riparo { let mobile: Mobile; let punto: V2 }
     static let LATO: Float = 0.1, CORPO: Float = 0.24
     let pianta: Pianta; private(set) var pezzi: [Muro] = [], entrate: [Entrata] = []
-    private let o: V2, nx: Int, nz: Int; private var libera: [Bool], interna: [Bool]
+    private let o: V2, nx: Int, nz: Int; private var libera: [Bool], interna: [Bool], buone: [Int] = []
 
     /// centro = un punto dentro la stanza, di solito dove sta chi gioca
     init(_ p: Pianta, centro: V2) {
@@ -70,13 +70,18 @@ final class Stanza {
         // dentro = tutto quello che si raggiunge dal centro senza attraversare muri o porte
         if let F = p.pavimento { colora(F) } else if let c = cella(centro) { var coda = [c]; interna[c] = true; while let i = coda.popLast() { let x = i % nx, z = i / nx; for (u, v) in [(1, 0), (-1, 0), (0, 1), (0, -1)] { let a = x + u, b = z + v; if a < 0 || b < 0 || a >= nx || b >= nz { continue }; let k = b * nx + a; if !interna[k] && !barriera[k] { interna[k] = true; coda.append(k) } } } }
         for q in p.porte { let n0 = V2(q.b.y - q.a.y, q.a.x - q.b.x).unitario, c = q.centro, n = dentro(c + n0 * 0.4) ? n0 : dentro(c - n0 * 0.4) ? -n0 : ((centro - c).per(n0) > 0 ? n0 : -n0); if let e = vicina(c + n * 0.6, entro: p.pavimento == nil ? 0.9 : 1.6, interna: true) { let f = c - n * 0.95, l = V2(-n.y, n.x) * (p.pavimento == nil ? 0 : 0.85); entrate.append(Entrata(porta: q, lato: l, fuori: f, soglia: c, dentro: e)) } }
+        buone = (0..<nx * nz).filter { libera[$0] && interna[$0] }
     }
     /// si cammina solo sul pavimento colorato, un passo dentro dal bordo. Conta la macchia piu' grande
     private func colora(_ F: [V2]) {
         var tinto = Array(repeating: false, count: nx * nz); let r: Float = Segnatura.LATO * 0.75, g = Int(r / Self.LATO) + 1
         for q in F { guard let c = cella(q) else { continue }; let cx = c % nx, cz = c / nx; for z in max(0, cz - g)...min(nz - 1, cz + g) { for x in max(0, cx - g)...min(nx - 1, cx + g) where punto(z * nx + x).dista(q) < r { tinto[z * nx + x] = true } } }
-        for i in 0..<nx * nz where tinto[i] { let x = i % nx, z = i / nx; if x > 0 && z > 0 && x < nx - 1 && z < nz - 1, (-1...1).allSatisfy({ u in (-1...1).allSatisfy { tinto[(z + $0) * nx + x + u] } }) { continue }; libera[i] = false }
-        var visto = tinto.map { !$0 }, grande: [Int] = []; for i in 0..<nx * nz { if visto[i] || !libera[i] { continue }; var coda = [i], M = [i]; visto[i] = true; while let k = coda.popLast() { let x = k % nx, z = k / nx; for (u, v) in [(1, 0), (-1, 0), (0, 1), (0, -1)] { let a = x + u, b = z + v; if a < 0 || b < 0 || a >= nx || b >= nz { continue }; let j = b * nx + a; if !visto[j] && libera[j] { visto[j] = true; coda.append(j); M.append(j) } } }; if M.count > grande.count { grande = M } }
+        // il tinto sborda di una decina di centimetri da dove hai colorato: due celle di margine, una sola se il passaggio si chiude
+        func macchia(_ g: Int) -> [Int] {
+            var L = libera; for i in 0..<nx * nz where tinto[i] { let x = i % nx, z = i / nx; if x >= g && z >= g && x < nx - g && z < nz - g, (-g...g).allSatisfy({ u in (-g...g).allSatisfy { u * u + $0 * $0 > 4 || tinto[(z + $0) * nx + x + u] } }) { continue }; L[i] = false }
+            var visto = tinto.map { !$0 }, grande: [Int] = []; for i in 0..<nx * nz { if visto[i] || !L[i] { continue }; var coda = [i], M = [i]; visto[i] = true; while let k = coda.popLast() { let x = k % nx, z = k / nx; for (u, v) in [(1, 0), (-1, 0), (0, 1), (0, -1)] { let a = x + u, b = z + v; if a < 0 || b < 0 || a >= nx || b >= nz { continue }; let j = b * nx + a; if !visto[j] && L[j] { visto[j] = true; coda.append(j); M.append(j) } } }; if M.count > grande.count { grande = M } }; return grande
+        }
+        let stretta = macchia(1), larga = macchia(2), grande = larga.count * 2 > stretta.count ? larga : stretta
         libera = Array(repeating: false, count: nx * nz); for i in grande { libera[i] = true; interna[i] = true }
     }
     /// toglie dai muri il pezzo occupato da porte e aperture
@@ -97,7 +102,8 @@ final class Stanza {
         for z in max(0, cz - r)...max(0, min(nz - 1, cz + r)) { for x in max(0, cx - r)...max(0, min(nx - 1, cx + r)) { let i = z * nx + x; if !libera[i] || (solo && !interna[i]) { continue }; let e = punto(i).dista(p); if e < d { d = e; best = punto(i) } } }
         return best
     }
-    private func dritta(_ a: V2, _ b: V2) -> Bool { let l = a.dista(b), n = max(1, Int(l / 0.05)); for i in 0...n { if !siCammina(a + (b - a) * (Float(i) / Float(n))) { return false } }; return true }
+    /// si va diritti da a fino a b, con qualche centimetro di gioco ai lati
+    func dritta(_ a: V2, _ b: V2) -> Bool { let l = a.dista(b), n = max(1, Int(l / 0.05)), d = (b - a) / max(l, 1e-4) * 0.04, k = V2(-d.y, d.x); for i in 0...n { let p = a + (b - a) * (Float(i) / Float(n)); if !siCammina(p) || (i > 0 && i < n && (!siCammina(p + k) || !siCammina(p - k))) { return false } }; return true }
     /// strada a piedi da a fino a b, senza toccare muri e mobili. Vuota se non c'e'
     func strada(_ a0: V2, _ b0: V2, evita: V2? = nil) -> [V2] {
         guard let a = vicina(a0), let b = vicina(b0), let s = cella(a), let g = cella(b) else { return [] }; if evita == nil && dritta(a, b) { return [b] }
@@ -108,7 +114,7 @@ final class Stanza {
             for u in -1...1 { for v in -1...1 where u != 0 || v != 0 { let X = x + u, Z = z + v; if X < 0 || Z < 0 || X >= nx || Z >= nz { continue }; let k = Z * nx + X; if !libera[k] || chiuso[k] || (u != 0 && v != 0 && (!libera[z * nx + X] || !libera[Z * nx + x])) { continue }
                 var c = costo[i] + (u != 0 && v != 0 ? 1.414 : 1); if let e = evita { let d = punto(k).dista(e); if d < 1.1 { c += (1.1 - d) * 14 } }; if c < costo[k] { costo[k] = c; da[k] = i; su((c + punto(k).dista(b) / Self.LATO, k)) } } } }
         if da[g] < 0 && g != s { return [] }; var P = [b], i = g; while i != s && da[i] >= 0 { i = da[i]; P.append(punto(i)) }; P[P.count - 1] = a; P.reverse()
-        var out: [V2] = [], q = 0; while q < P.count - 1 { var n = P.count - 1; while n > q + 1 && (!dritta(P[q], P[n]) || (evita.map { distaSegmento($0, P[q], P[n]) < 0.9 } ?? false)) { n -= 1 }; out.append(P[n]); q = n }; return out // si tirano dritti i tratti liberi
+        var out: [V2] = [], q = 0; while q < P.count - 1 { var n = P.count - 1; while n > q + 1 && (!dritta(P[q], P[n]) || (evita.map { e in distaSegmento(e, P[q], P[n]) < min(0.9, P[q...n].map { $0.dista(e) }.min()! - 0.06) } ?? false)) { n -= 1 }; out.append(P[n]); q = n }; return out // si tirano dritti i tratti liberi
     }
     /// quanto si vede da a verso b: 0...1, con 1 se niente e' in mezzo
     func visuale(_ a: V3, _ b: V3) -> Float {
@@ -127,6 +133,9 @@ final class Stanza {
         }
         return out
     }
-    /// un posto qualsiasi, in vista, a una distanza giusta
-    func posto(da occhio: V3, _ caso: () -> Float) -> V2? { var best: V2?, voto: Float = -9; for _ in 0..<60 { let i = min(nx * nz - 1, Int(caso() * Float(nx * nz))); if !libera[i] || !interna[i] { continue }; let p = punto(i), d = p.dista(occhio.piano); if d < 1.3 { continue }; let v = -abs(d - 3) + (visuale(occhio, p.alto(1.3)) > 0.98 ? 2 : 0) + caso(); if v > voto { voto = v; best = p } }; return best }
+    /// un posto qualsiasi, in vista, a una distanza giusta. Se la stanza e' minuscola, il piu' lontano che c'e'
+    func posto(da occhio: V3, _ caso: () -> Float, _ buono: (V2) -> Bool = { _ in true }) -> V2? {
+        if buone.isEmpty { return nil }; var best: V2?, voto: Float = -99
+        for _ in 0..<14 { let p = punto(buone[min(buone.count - 1, Int(caso() * Float(buone.count)))]), d = p.dista(occhio.piano); if !buono(p) { continue }; let v = d < 1.3 ? d - 20 : -abs(d - 3) + (visuale(occhio, p.alto(1.3)) > 0.98 ? 2 : 0) + caso(); if v > voto { voto = v; best = p } }; return best
+    }
 }
