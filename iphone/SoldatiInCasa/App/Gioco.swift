@@ -11,11 +11,11 @@ import UIKit
     enum Schermo: Equatable { case menu, scansione, elabora, segna, ritrova, controlla, gioca, fine(vinta: Bool) }
     static let CARICATORE = 30
     @Published var schermo = Schermo.menu; @Published var stanze: [Salvata] = Archivio.tutte(); @Published var errore: String?; @Published var avviso: String?
-    @Published var pianta = Pianta(); @Published var segni = Segnatura(); @Published var tipo = Mobile.Tipo.divano; @Published var miraVa = false; @Published var fermoTroppo = false
+    @Published var pianta = Pianta(); @Published var segni = Segnatura(); @Published var tipo = Mobile.Tipo.divano; @Published var miraVa = false; @Published var pavimentoVisto = false; @Published var sulMobile = false; @Published var fermoTroppo = false
     @Published var vita = 5; @Published var colpi = Gioco.CARICATORE; @Published var restanti = 0; @Published var ricarica = false; @Published var rosso = 0.0; @Published var freccia: Double?; @Published var centro = false
     let difficolta = 6
     private(set) var scena: Scena?; private(set) var vistaScansione: RoomCaptureView?; private let ascolto = AscoltoScansione(), suoni = Suoni()
-    private var sessione: ARSession?, modelli: Modelli?, partita: Partita?, giro: Cancellable?, aperta: UUID?, mappa: ARWorldMap?, mirato: V2?, attesa: Float = 0, cadenza: Float = 0, tRicarica: Float = 0, nuova = false, giroScansione = 0
+    private var sessione: ARSession?, modelli: Modelli?, partita: Partita?, giro: Cancellable?, aperta: UUID?, mappa: ARWorldMap?, mirato: V2?, attesa: Float = 0, cadenza: Float = 0, tRicarica: Float = 0, nuova = false, giroScansione = 0, stabile: Float = 0, giu: Float = 0, quotaPrima: Float = 99, vecchie = 0, ridipingi: Float = 0
     var grilletto = false
     private let botta = UIImpactFeedbackGenerator(style: .heavy), ferita = UINotificationFeedbackGenerator()
 
@@ -46,7 +46,7 @@ import UIKit
             if scansiona && !aMano {
                 let v = RoomCaptureView(frame: UIScreen.main.bounds, arSession: s), g = giroScansione; ascolto.finito = { [weak self] r, e in MainActor.assumeIsolated { if self?.giroScansione == g { self?.scansionata(r, e) } } }
                 v.delegate = ascolto; vistaScansione = v; schermo = .scansione; v.captureSession.run(configuration: RoomCaptureSession.Configuration())
-            } else { segni = Segnatura(); accendi(s, daCapo: true); schermo = .segna }
+            } else { segni = Segnatura(); pavimentoVisto = false; stabile = 0; giu = 0; quotaPrima = 99; vecchie = 0; sulMobile = false; accendi(s, daCapo: true); schermo = .segna }
         }
     }
     func finisciScansione() { guard schermo == .scansione else { return }; schermo = .elabora; vistaScansione?.captureSession.stop(pauseARSession: false) }
@@ -56,11 +56,13 @@ import UIKit
         pianta = Pianta(r); vistaScansione = nil; accendi(s, daCapo: false); controlla()
     }
     func punto() {
-        guard schermo == .segna, let sc = scena, let p = mirato else { return }; if segni.angoli.isEmpty { segni.terra = sc.terra }
+        guard schermo == .segna, let sc = scena, let p = mirato else { return }
         if segni.segna(p, tipo: tipo, da: sc.occhio.p.piano) { botta.impactOccurred() } else { ferita.notificationOccurred(.warning) }; ridisegna()
     }
     func annulla() { segni.annulla(); ridisegna() }
-    func avanti() { if segni.passo == .mobili { pianta = segni.pianta; controlla() } else { segni.avanti(); ridisegna() } }
+    func avanti() { segni.avanti(); ridisegna() }
+    /// la stanza segnata e' gia' quella che vedi: si gioca subito
+    func pronta() { guard schermo == .segna, segni.siVaAvanti, segni.passo != .pavimento else { return }; pianta = segni.pianta; let usati = Set(stanze.map { $0.pianta.nome }); gioca(nome: (1...).lazy.map { "Stanza \($0)" }.first { !usati.contains($0) }!) }
     private func ridisegna() { scena?.disegna(segni.pianta, mira: mirato, primo: segni.primo) }
 
     // MARK: una stanza gia' salvata
@@ -104,18 +106,24 @@ import UIKit
         case .limited(let r): switch r { case .relocalizing: msg = "Cerco la stanza: inquadra il punto da cui hai cominciato"; case .excessiveMotion: msg = "Muovi più piano"; case .insufficientFeatures: msg = "C'è poca luce, o il muro è troppo liscio"; default: msg = "Guardati intorno piano" } }
         if msg != avviso { avviso = msg }; let o = sc.occhio; if let l = f.lightEstimate { sc.luce(l.ambientIntensity) }
         switch schermo {
-        case .segna: mira(sc)
+        case .segna: if pronto { mira(sc, dt) } else { segni.dipingi(nil) }
         case .ritrova: attesa += dt; if pronto && attesa > 0.6 { if mappa != nil { controlla() } else { aMano() } } else if attesa > 25 && !fermoTroppo { fermoTroppo = true }
         case .gioca: gioca(dt, sc, o.p, o.avanti, o.alto, pronto)
         default: if case .fine = schermo { sc.passo(dt, o.p) }
         }
     }
-    private func mira(_ sc: Scena) {
-        let c = CGPoint(x: sc.vista.bounds.midX, y: sc.vista.bounds.midY); var p: V2?
-        if segni.angoli.isEmpty { // il primo punto decide a che altezza sta il pavimento
-            if let r = sc.vista.raycast(from: c, allowing: .estimatedPlane, alignment: .horizontal).first { let q = r.worldTransform.columns.3, alto = sc.vista.cameraTransform.translation.y - q.y; if alto > 0.7 && alto < 2.3 { sc.terra = q.y; p = V2(q.x, q.z) } }
-        } else if let r = sc.vista.ray(through: c), r.direction.y < -0.05 { let t = (sc.terra - r.origin.y) / r.direction.y; if t > 0 && t < 12 { p = V2(r.origin.x + r.direction.x * t, r.origin.z + r.direction.z * t) } }
-        if segni.passo == .porte, let q = p { p = segni.sulMuro(q)?.0 }
+    private func mira(_ sc: Scena, _ dt: Float) {
+        let c = CGPoint(x: sc.vista.bounds.midX, y: sc.vista.bounds.midY), occhio = sc.vista.cameraTransform.translation.y; var p: V2?, sopra = false
+        func quota(_ t: ARRaycastQuery.Target) -> Float? { sc.vista.raycast(from: c, allowing: t, alignment: .horizontal).first.map { $0.worldTransform.columns.3.y } }
+        let y = quota(.existingPlaneGeometry) ?? quota(.estimatedPlane)
+        if !pavimentoVisto { // il pavimento e' la superficie bassa: tavoli e letti non valgono
+            if let y, occhio - y > 0.75, occhio - y < 2.3 { stabile = abs(y - quotaPrima) < 0.05 ? stabile + dt : 0; quotaPrima = y; if stabile > 0.35 { pavimentoVisto = true; sc.terra = y; segni.terra = y; botta.impactOccurred() } }
+        } else {
+            if let y { if y > sc.terra + 0.2 { sopra = true } else if segni.passo == .pavimento { if y < sc.terra - 0.12 && occhio - y < 2.3 { giu += dt; if giu > 0.5 { sc.terra = y; giu = 0; segni.annulla(); vecchie = -1 } } else { giu = 0; if abs(y - sc.terra) < 0.12 { sc.terra += (y - sc.terra) * min(1, dt * 0.8) } }; segni.terra = sc.terra } }
+            if !sopra, let r = sc.vista.ray(through: c), r.direction.y < -0.12 { let t = (sc.terra - r.origin.y) / r.direction.y; if t > 0 && t < 5 { p = V2(r.origin.x + r.direction.x * t, r.origin.z + r.direction.z * t) } }
+        }
+        if sulMobile != sopra { sulMobile = sopra }
+        if segni.passo == .pavimento && pavimentoVisto { segni.dipingi(p); ridipingi += dt; if segni.caselle.count != vecchie && ridipingi > 0.12 { ridipingi = 0; vecchie = segni.caselle.count; sc.tappeto(segni.pavimento) } }
         mirato = p; if miraVa != (p != nil) { miraVa = p != nil }; sc.sposta(mirino: p)
     }
     private func gioca(_ dt: Float, _ sc: Scena, _ o: V3, _ avanti: V3, _ alto: V3, _ pronto: Bool) {

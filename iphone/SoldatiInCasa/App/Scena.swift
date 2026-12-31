@@ -42,13 +42,13 @@ extension Quat { var simd: simd_quatf { simd_quatf(ix: x, iy: y, iz: z, r: w) } 
 }
 
 @MainActor final class Scena {
-    let vista: ARView; let mondo = AnchorEntity(world: V3(0, 0, 0)); private let muri = Entity(), linee = Entity(), sole = DirectionalLight(), mirino: ModelEntity; private var corpi: [UUID: Corpo] = [:], scie: [(Entity, Float)] = []
+    let vista: ARView; let mondo = AnchorEntity(world: V3(0, 0, 0)); private let muri = Entity(), linee = Entity(), sole = DirectionalLight(), mirino: ModelEntity, stuoia = ModelEntity(); private var corpi: [UUID: Corpo] = [:], scie: [(Entity, Float)] = []
     static var sensore: Bool { ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) }
     init(_ s: ARSession) {
         vista = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false); vista.session = s; vista.scene.addAnchor(mondo); mondo.addChild(muri); mondo.addChild(linee)
         if Self.sensore { vista.environment.sceneUnderstanding.options.insert(.occlusion); vista.environment.sceneUnderstanding.options.insert(.receivesLighting) }
         sole.light.intensity = 700; sole.shadow = DirectionalLightComponent.Shadow(maximumDistance: 6, depthBias: 2); sole.look(at: V3(0, 0, 0), from: V3(0.7, 2.6, 0.9), relativeTo: nil); mondo.addChild(sole)
-        mirino = ModelEntity(mesh: .generatePlane(width: 0.09, depth: 0.09, cornerRadius: 0.045), materials: [UnlitMaterial(color: .systemYellow)]); mirino.isEnabled = false; mondo.addChild(mirino)
+        mirino = ModelEntity(mesh: .generatePlane(width: 0.09, depth: 0.09, cornerRadius: 0.045), materials: [UnlitMaterial(color: .systemYellow)]); mirino.isEnabled = false; mondo.addChild(mirino); mondo.addChild(stuoia)
     }
     static func ricetta(_ mappa: ARWorldMap?) -> ARWorldTrackingConfiguration { let c = ARWorldTrackingConfiguration(); c.planeDetection = [.horizontal, .vertical]; c.environmentTexturing = .automatic; c.initialWorldMap = mappa; if sensore { c.sceneReconstruction = .mesh }; return c }
     var terra: Float { get { mondo.position.y } set { mondo.position.y = newValue } }
@@ -60,12 +60,19 @@ extension Quat { var simd: simd_quatf { simd_quatf(ix: x, iy: y, iz: z, r: w) } 
     private func asta(_ a: V3, _ b: V3, _ s: Float, _ m: any Material) -> ModelEntity { let e = ModelEntity(mesh: .generateBox(size: V3(s, s, max(0.01, a.dista(b)))), materials: [m]); e.position = (a + b) / 2; e.orientation = simd_quatf(from: V3(0, 0, 1), to: (b - a).unitario); return e }
     private func vuota(_ e: Entity) { for c in Array(e.children) { c.removeFromParent() } }
     func disegna(_ p: Pianta?, mira: V2? = nil, primo: V2? = nil) {
-        vuota(linee); if let m = mira { mirino.position = m.alto(0.01); mirino.isEnabled = true } else { mirino.isEnabled = false }; guard let p else { return }
+        vuota(linee); if let m = mira { mirino.position = m.alto(0.01); mirino.isEnabled = true } else { mirino.isEnabled = false }; tappeto(p?.pavimento); guard let p else { return }
         let bianco = UnlitMaterial(color: .white), verde = UnlitMaterial(color: .systemGreen), blu = UnlitMaterial(color: .systemTeal), arancio = UnlitMaterial(color: .systemOrange)
-        for m in p.muri { linee.addChild(asta(m.a.alto(0.01), m.b.alto(0.01), 0.025, bianco)); linee.addChild(asta(m.a.alto(0), m.a.alto(m.alto), 0.015, bianco)) }
+        for m in p.pavimento == nil ? p.muri : [] { linee.addChild(asta(m.a.alto(0.01), m.b.alto(0.01), 0.025, bianco)); linee.addChild(asta(m.a.alto(0), m.a.alto(m.alto), 0.015, bianco)) }
         for q in p.passaggi { let m = q.tipo == .finestra ? blu : verde, a0 = q.a.alto(q.basso), a1 = q.a.alto(q.alto), b0 = q.b.alto(q.basso), b1 = q.b.alto(q.alto); for (x, y) in [(a0, a1), (b0, b1), (a1, b1), (a0, b0)] { linee.addChild(asta(x, y, 0.03, m)) } }
         for o in p.mobili { let C = [V2(-1, -1), V2(1, -1), V2(1, 1), V2(-1, 1)].map { o.fuori(V2($0.x * o.largo / 2, $0.y * o.fondo / 2)) }; for i in 0..<4 { linee.addChild(asta(C[i].alto(o.alto), C[(i + 1) % 4].alto(o.alto), 0.018, arancio)); linee.addChild(asta(C[i].alto(0), C[i].alto(o.alto), 0.012, arancio)) } }
         if let q = primo { linee.addChild(asta(q.alto(0), q.alto(1.2), 0.03, verde)) }
+    }
+    /// il pavimento colorato, a mattonelle come sul visore
+    func tappeto(_ F: [V2]?) {
+        guard let F, !F.isEmpty else { stuoia.model = nil; return }; var P: [V3] = [], I: [UInt32] = []; let m = Segnatura.LATO * 0.46; P.reserveCapacity(F.count * 4); I.reserveCapacity(F.count * 6)
+        for q in F { let b = UInt32(P.count); P += [V3(q.x - m, 0.006, q.y - m), V3(q.x - m, 0.006, q.y + m), V3(q.x + m, 0.006, q.y + m), V3(q.x + m, 0.006, q.y - m)]; I += [b, b + 1, b + 2, b, b + 2, b + 3] }
+        var d = MeshDescriptor(name: "pavimento"); d.positions = MeshBuffers.Positions(P); d.primitives = .triangles(I); guard let mesh = try? MeshResource.generate(from: [d]) else { return }
+        var c = UnlitMaterial(color: UIColor(red: 0.1, green: 0.75, blue: 1, alpha: 1)); c.blending = .transparent(opacity: .init(scale: 0.45)); stuoia.model = ModelComponent(mesh: mesh, materials: [c])
     }
     func sposta(mirino p: V2?) { if let p { mirino.position = p.alto(0.01) }; mirino.isEnabled = p != nil }
     /// muri invisibili: chi sta dietro non si vede. I mobili solo senza sensore, che da solo li riconosce meglio

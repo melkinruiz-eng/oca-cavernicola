@@ -29,14 +29,17 @@ struct Mobile: Codable, Equatable {
 /// Quello che si salva nel telefono. Le coordinate sono in metri, il pavimento sta a quota `terra` nel mondo della scansione.
 struct Pianta: Codable, Equatable {
     var nome = "Stanza", terra: Float = 0, muri: [Muro] = [], passaggi: [Passaggio] = [], mobili: [Mobile] = []
+    /// i punti del pavimento colorati col telefono. nil = stanza scansionata, con i muri veri
+    var pavimento: [V2]?
     var porte: [Passaggio] { passaggi.filter { $0.siPassa } }
-    var bordi: (V2, V2)? { var P = muri.flatMap { [$0.a, $0.b] } + passaggi.flatMap { [$0.a, $0.b] }; P += mobili.map { $0.centro }; guard var a = P.first else { return nil }; var b = a; for p in P { a = V2(min(a.x, p.x), min(a.y, p.y)); b = V2(max(b.x, p.x), max(b.y, p.y)) }; return (a, b) }
+    var bordi: (V2, V2)? { var P = muri.flatMap { [$0.a, $0.b] } + passaggi.flatMap { [$0.a, $0.b] }; P += mobili.map { $0.centro }; P += pavimento ?? []; guard var a = P.first else { return nil }; var b = a; for p in P { a = V2(min(a.x, p.x), min(a.y, p.y)); b = V2(max(b.x, p.x), max(b.y, p.y)) }; return (a, b) }
     /// sposta e gira tutta la pianta: serve quando la stanza ritrovata non combacia al centimetro
     mutating func muovi(_ d: V2, giro: Float = 0, intorno c: V2 = V2(0, 0)) {
         let s = sin(giro), k = cos(giro), f = { (p: V2) -> V2 in let q = p - c; return c + V2(q.x * k + q.y * s, -q.x * s + q.y * k) + d }
         for i in muri.indices { muri[i].a = f(muri[i].a); muri[i].b = f(muri[i].b) }
         for i in passaggi.indices { passaggi[i].a = f(passaggi[i].a); passaggi[i].b = f(passaggi[i].b) }
         for i in mobili.indices { mobili[i].centro = f(mobili[i].centro); mobili[i].giro += giro }
+        pavimento = pavimento?.map(f)
     }
 }
 
@@ -47,7 +50,8 @@ func taglio(_ p: V2, _ q: V2, _ a: V2, _ b: V2) -> (Float, Float)? {
 }
 
 final class Stanza {
-    struct Entrata { let porta: Passaggio; let fuori: V2, soglia: V2, dentro: V2 }
+    struct Entrata { let porta: Passaggio; /// dove aspetta, di lato alla porta
+        let attesa: V2, fuori: V2, soglia: V2, dentro: V2 }
     struct Riparo { let mobile: Mobile; let punto: V2 }
     static let LATO: Float = 0.1, CORPO: Float = 0.24
     let pianta: Pianta; private(set) var pezzi: [Muro] = [], entrate: [Entrata] = []
@@ -63,8 +67,16 @@ final class Stanza {
             if pezzi.contains(where: { distaSegmento(q, $0.a, $0.b) < Self.CORPO }) || p.mobili.contains(where: { $0.basso < 1.2 && $0.contiene(q, largo: Self.CORPO) }) { libera[i] = false }
             if chiusi.contains(where: { distaSegmento(q, $0.a, $0.b) < Self.LATO * 0.8 }) { barriera[i] = true } }
         // dentro = tutto quello che si raggiunge dal centro senza attraversare muri o porte
-        if let c = cella(centro) { var coda = [c]; interna[c] = true; while let i = coda.popLast() { let x = i % nx, z = i / nx; for (u, v) in [(1, 0), (-1, 0), (0, 1), (0, -1)] { let a = x + u, b = z + v; if a < 0 || b < 0 || a >= nx || b >= nz { continue }; let k = b * nx + a; if !interna[k] && !barriera[k] { interna[k] = true; coda.append(k) } } } }
-        for q in p.porte { let n0 = V2(q.b.y - q.a.y, q.a.x - q.b.x).unitario, c = q.centro, n = dentro(c + n0 * 0.4) ? n0 : dentro(c - n0 * 0.4) ? -n0 : ((centro - c).per(n0) > 0 ? n0 : -n0); if let e = vicina(c + n * 0.6, entro: 0.9, interna: true) { entrate.append(Entrata(porta: q, fuori: c - n * 0.95, soglia: c, dentro: e)) } }
+        if let F = p.pavimento { colora(F) } else if let c = cella(centro) { var coda = [c]; interna[c] = true; while let i = coda.popLast() { let x = i % nx, z = i / nx; for (u, v) in [(1, 0), (-1, 0), (0, 1), (0, -1)] { let a = x + u, b = z + v; if a < 0 || b < 0 || a >= nx || b >= nz { continue }; let k = b * nx + a; if !interna[k] && !barriera[k] { interna[k] = true; coda.append(k) } } } }
+        for q in p.porte { let n0 = V2(q.b.y - q.a.y, q.a.x - q.b.x).unitario, c = q.centro, n = dentro(c + n0 * 0.4) ? n0 : dentro(c - n0 * 0.4) ? -n0 : ((centro - c).per(n0) > 0 ? n0 : -n0); if let e = vicina(c + n * 0.6, entro: p.pavimento == nil ? 0.9 : 1.6, interna: true) { let f = c - n * 0.95, l = V2(-n.y, n.x) * (p.pavimento == nil ? 0 : 0.85); entrate.append(Entrata(porta: q, attesa: f + l, fuori: f, soglia: c, dentro: e)) } }
+    }
+    /// si cammina solo sul pavimento colorato, un passo dentro dal bordo. Conta la macchia piu' grande
+    private func colora(_ F: [V2]) {
+        var tinto = Array(repeating: false, count: nx * nz); let r: Float = Segnatura.LATO * 0.75, g = Int(r / Self.LATO) + 1
+        for q in F { guard let c = cella(q) else { continue }; let cx = c % nx, cz = c / nx; for z in max(0, cz - g)...min(nz - 1, cz + g) { for x in max(0, cx - g)...min(nx - 1, cx + g) where punto(z * nx + x).dista(q) < r { tinto[z * nx + x] = true } } }
+        for i in 0..<nx * nz where tinto[i] { let x = i % nx, z = i / nx; if x > 0 && z > 0 && x < nx - 1 && z < nz - 1, (-1...1).allSatisfy({ u in (-1...1).allSatisfy { tinto[(z + $0) * nx + x + u] } }) { continue }; libera[i] = false }
+        var visto = tinto.map { !$0 }, grande: [Int] = []; for i in 0..<nx * nz { if visto[i] || !libera[i] { continue }; var coda = [i], M = [i]; visto[i] = true; while let k = coda.popLast() { let x = k % nx, z = k / nx; for (u, v) in [(1, 0), (-1, 0), (0, 1), (0, -1)] { let a = x + u, b = z + v; if a < 0 || b < 0 || a >= nx || b >= nz { continue }; let j = b * nx + a; if !visto[j] && libera[j] { visto[j] = true; coda.append(j); M.append(j) } } }; if M.count > grande.count { grande = M } }
+        libera = Array(repeating: false, count: nx * nz); for i in grande { libera[i] = true; interna[i] = true }
     }
     /// toglie dai muri il pezzo occupato da porte e aperture
     static func taglia(_ muri: [Muro], _ porte: [Passaggio]) -> [Muro] {

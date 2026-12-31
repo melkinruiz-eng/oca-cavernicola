@@ -44,8 +44,8 @@ struct Menu0: View {
             Text("SOLDATI IN CASA").font(.system(size: 34, weight: .black)).multilineTextAlignment(.center).padding(.top, 60)
             Text("Entrano dalle porte di casa tua e si riparano dietro i tuoi mobili.").foregroundStyle(Color.gray).multilineTextAlignment(.center)
             ForEach(g.stanze) { s in HStack { Pulsante("Gioca in: " + s.pianta.nome) { g.riapri(s) }; Button { via = s } label: { Image(systemName: "trash").padding(14) }.accessibilityLabel("Togli " + s.pianta.nome) } }
-            Pulsante(g.scansiona ? "Scansiona una stanza nuova" : "Segna una stanza nuova", pieno: g.stanze.isEmpty) { g.nuovaStanza() }
-            if g.scansiona { Button("Preferisco segnarla a mano") { g.nuovaStanza(aMano: true) }.font(.subheadline).padding(6) } else { Text("Questo iPhone non ha il sensore per scansionare da solo: la stanza si segna in un minuto, puntando gli angoli.").font(.footnote).foregroundStyle(Color.gray).multilineTextAlignment(.center) }
+            Pulsante(g.scansiona ? "Scansiona una stanza nuova" : "Prepara una stanza nuova", pieno: g.stanze.isEmpty) { g.nuovaStanza() }
+            if g.scansiona { Button("Preferisco colorare il pavimento") { g.nuovaStanza(aMano: true) }.font(.subheadline).padding(6) } else { Text("Passi il telefono sul pavimento, dici da dove entrano e giochi.").font(.footnote).foregroundStyle(Color.gray).multilineTextAlignment(.center) }
             Text("Lascia aperte le porte da cui possono entrare. Guarda dove metti i piedi e tieni libero lo spazio intorno a te.").font(.footnote).foregroundStyle(Color.gray).multilineTextAlignment(.center).padding(.top, 8)
             Button("Crediti") { crediti = true }.font(.footnote).padding(.top, 10)
         }.padding(24) }.background(Color.black)
@@ -64,18 +64,28 @@ struct Ritrova: View {
 }
 struct Segna: View {
     @ObservedObject var g: Gioco
-    var spiega: String { switch g.segni.passo {
-        case .angoli: g.segni.angoli.isEmpty ? "Inquadra il pavimento, poi punta il primo angolo della stanza e premi Segna." : "Gira sempre dallo stesso lato e segna gli altri angoli. Fatti: \(g.segni.angoli.count)"
-        case .porte: g.segni.primo == nil ? "Ora le porte: punta in basso un lato della porta. Fatte: \(g.segni.passaggi.count)" : "Adesso l'altro lato della stessa porta."
-        case .mobili: g.segni.primo == nil ? "I mobili: scegli quale, poi punta per terra un angolo davanti. Fatti: \(g.segni.mobili.count)" : "Adesso l'altro angolo davanti dello stesso mobile." } }
+    var spiega: String {
+        if !g.pavimentoVisto { return "Inquadra il pavimento libero e muovi piano il telefono: lo cerco io." }
+        switch g.segni.passo {
+        case .pavimento: return g.sulMobile ? "Questo non è pavimento: salto." : "Passa il telefono sul pavimento: si colora. Il disordine lascialo fuori."
+        case .porte: return "Da dove entrano? Punta per terra in mezzo a una porta e premi. Segnate: \(g.segni.passaggi.count)"
+        case .ripari: return g.segni.primo == nil ? "Scegli il mobile, poi punta per terra un angolo davanti. Fatti: \(g.segni.mobili.count)" : "Adesso l'altro angolo davanti dello stesso mobile." }
+    }
     var body: some View {
         ZStack {
             Circle().stroke(g.miraVa ? Color.yellow : Color.gray, lineWidth: 2).frame(width: 26, height: 26)
             VStack(spacing: 10) {
                 Text(g.avviso ?? spiega).font(.subheadline).multilineTextAlignment(.center).padding(12).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 14)); Spacer()
-                if g.segni.passo == .mobili { ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach(Mobile.Tipo.allCases, id: \.self) { t in Button(t.nome) { g.tipo = t }.padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(g.tipo == t ? Color.black : Color.white).background(g.tipo == t ? Color.yellow : Color.black.opacity(0.6)).clipShape(Capsule()) } } } }
-                Pulsante("Segna") { g.punto() }.opacity(g.miraVa ? 1 : 0.4)
-                HStack { Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante(g.segni.passo == .angoli ? "Chiudi la stanza" : g.segni.passo == .porte ? "Porte finite" : "Finito", pieno: false) { g.avanti() }.opacity(g.segni.siVaAvanti ? 1 : 0.4) }
+                switch g.segni.passo {
+                case .pavimento:
+                    if g.pavimentoVisto { Text("Colorati \(Int(g.segni.metriQuadri)) metri quadri").bold().padding(10).background(Color.black.opacity(0.65)).clipShape(Capsule()); HStack { Pulsante("Ricomincia", pieno: false) { g.annulla() }; Pulsante("Fatto") { g.avanti() }.opacity(g.segni.siVaAvanti ? 1 : 0.4) } }
+                case .porte:
+                    Pulsante("Entrano da qui", pieno: g.segni.passaggi.isEmpty) { g.punto() }.opacity(g.miraVa ? 1 : 0.4); Pulsante("Gioca", pieno: !g.segni.passaggi.isEmpty) { g.pronta() }
+                    HStack { Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante("Aggiungi ripari", pieno: false) { g.avanti() } }
+                case .ripari:
+                    HStack { ForEach([Mobile.Tipo.divano, .letto, .armadio, .altro], id: \.self) { t in Button(t.nome) { g.tipo = t }.padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(g.tipo == t ? Color.black : Color.white).background(g.tipo == t ? Color.yellow : Color.black.opacity(0.6)).clipShape(Capsule()) } }
+                    HStack { Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante("Segna", pieno: false) { g.punto() }.opacity(g.miraVa ? 1 : 0.4) }; Pulsante("Gioca") { g.pronta() }.opacity(g.segni.siVaAvanti ? 1 : 0.4)
+                }
                 Button("Esci") { g.menu() }.font(.footnote)
             }.padding(16)
         }
@@ -89,7 +99,8 @@ struct Disegno: View { // la pianta vista dall'alto
             func q(_ v: V2) -> CGPoint { let r = v * k + o; return CGPoint(x: CGFloat(r.x), y: CGFloat(r.y)) }
             func riga(_ P: [V2], _ col: Color, _ w: CGFloat) { var l = Path(); l.addLines(P.map(q)); c.stroke(l, with: .color(col), lineWidth: w) }
             for x in p.mobili { let u = x.largo / 2, v = x.fondo / 2; riga([V2(-u, -v), V2(u, -v), V2(u, v), V2(-u, v), V2(-u, -v)].map(x.fuori), .orange, 2) }
-            for x in p.muri { riga([x.a, x.b], .white, 3) }; for x in p.passaggi { riga([x.a, x.b], x.tipo == .finestra ? .cyan : .green, 6) }
+            for x in p.pavimento ?? [] { let m = Segnatura.LATO / 2; riga([x - V2(m, 0), x + V2(m, 0)], .cyan.opacity(0.45), CGFloat(m * 2 * k)) }
+            if p.pavimento == nil { for x in p.muri { riga([x.a, x.b], .white, 3) } }; for x in p.passaggi { riga([x.a, x.b], x.tipo == .finestra ? .cyan : .green, 6) }
         }.frame(height: 170)
     }
 }
@@ -99,7 +110,7 @@ struct Controlla: View {
         ZStack {
             Color.white.opacity(0.001).ignoresSafeArea().gesture(DragGesture(minimumDistance: 4).onChanged { v in g.trascina(v.translation.width - prima.width, v.translation.height - prima.height); prima = v.translation }.onEnded { _ in prima = .zero })
             VStack(spacing: 10) {
-                Text("Le righe combaciano con la stanza? Se no, trascinale con un dito e girale con i pulsanti.").font(.subheadline).multilineTextAlignment(.center).padding(12).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 14)); Spacer()
+                Text("Il disegno combacia con la stanza? Se no, trascinalo con un dito e giralo con i pulsanti.").font(.subheadline).multilineTextAlignment(.center).padding(12).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 14)); Spacer()
                 HStack { ForEach([("rotate.left", "Gira a sinistra", 0), ("rotate.right", "Gira a destra", 1), ("arrow.up", "Alza", 2), ("arrow.down", "Abbassa", 3)], id: \.2) { x in Button { switch x.2 { case 0: g.gira(1); case 1: g.gira(-1); case 2: g.alza(0.02); default: g.alza(-0.02) } } label: { Image(systemName: x.0).font(.title3).frame(width: 52, height: 44).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 12)) }.buttonRepeatBehavior(.enabled).accessibilityLabel(x.1) } }
                 VStack(spacing: 10) {
                     Disegno(p: g.pianta); Text("Porte: \(g.pianta.porte.count)   Mobili: \(g.pianta.mobili.count)").font(.footnote); if g.pianta.porte.isEmpty { Text("Non vedo porte: i soldati compariranno in giro per la stanza.").font(.footnote).foregroundStyle(Color.yellow).multilineTextAlignment(.center) }

@@ -5,7 +5,7 @@ Prima versione di prova: scansiona la stanza, i soldati entrano dalle porte vere
 ## Come metterla sull'iPhone
 
 Servono un Mac con Xcode 16 o più nuovo e un iPhone con iOS 17 o più nuovo.
-La scansione automatica funziona solo sugli iPhone Pro (dal 12 Pro in poi). Sugli altri la stanza si segna a mano, puntando gli angoli.
+La scansione automatica funziona solo sugli iPhone Pro (dal 12 Pro in poi). Sugli altri si passa il telefono sul pavimento libero, che si colora: lì i soldati possono camminare.
 
 1. Sul Mac scarica il ramo `claude/funny-franklin-9dd67u` di questo progetto e apri `iphone/SoldatiInCasa.xcodeproj`.
 2. In Xcode: Settings, Accounts, aggiungi il tuo Apple ID da sviluppatore.
@@ -18,7 +18,8 @@ Il simulatore non basta: l'app usa la fotocamera.
 ## Per giocare
 
 - Apri le porte da cui possono entrare e accendi la luce.
-- "Scansiona una stanza nuova": gira piano, inquadra muri, porte e mobili, poi "Fatto".
+- Senza sensore: "Prepara una stanza nuova", colora il pavimento libero, premi "Fatto", segna da dove entrano e premi "Gioca".
+- Con il sensore (iPhone Pro): "Scansiona una stanza nuova", gira piano, inquadra muri, porte e mobili, poi "Fatto".
 - Controlla che le righe combacino con la stanza, dai un nome e gioca.
 - La volta dopo scegli la stanza dal menu e inquadra il punto da cui avevi cominciato.
 
@@ -26,7 +27,7 @@ Il simulatore non basta: l'app usa la fotocamera.
 
 Da qui non si poteva usare Xcode. Stato delle verifiche:
 
-- Provato con il compilatore Swift su Linux: tutta la cartella `Nucleo` (soldato, stanza, percorsi, partita, segnatura a mano). Non usa librerie Apple.
+- Provato con il compilatore Swift su Linux: tutta la cartella `Nucleo` (soldato, stanza, percorsi, partita, pavimento colorato). Non usa librerie Apple.
 - La cartella `App` è passata solo per un controllo dei tipi con dichiarazioni Apple finte: vanno ancora provati compilazione vera, scansione, grafica, suoni e vibrazione.
 - `soldato.usdz` e `mitra.usdz` sono validi per USD e si aprono in Blender. Da controllare in RealityKit: che `jointNames` del soldato non sia vuoto (in quel caso l'app mostra "ossa del soldato").
 

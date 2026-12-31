@@ -34,7 +34,7 @@ final class Partita {
         let s = Soldato(mov); s.caso = caso; let n = Nemico(s)
         // la porta piu' lontana da chi gioca e' preferita, cosi' nessuno ti spunta addosso
         let E = stanza.entrate.sorted { $0.soglia.dista(occhio.piano) > $1.soglia.dista(occhio.piano) }, usate = Set(nemici.filter { $0.fase == .entra }.map { $0.arrivo ?? V2(0, 0) }), L = E.filter { !usate.contains($0.dentro) }
-        if let e = L.first(where: { _ in caso() < 0.6 }) ?? L.last ?? E.first { s.pos = e.fuori.alto(0); n.tappe = [e.soglia, e.dentro]; n.arrivo = e.dentro; s.dir = atan2(e.soglia.x - e.fuori.x, e.soglia.y - e.fuori.y) }
+        if let e = L.first(where: { _ in caso() < 0.6 }) ?? L.last ?? E.first { s.pos = e.attesa.alto(0); let diritto = e.attesa.dista(e.fuori) < 0.1; n.tappe = diritto ? [e.soglia, e.dentro] : [e.fuori, e.soglia, e.dentro]; n.arrivo = e.dentro; let v = n.tappe[0] - e.attesa; s.dir = atan2(v.x, v.y) }
         else if let p = stanza.posto(da: occhio, caso) { s.pos = p.alto(0); s.dir = atan2(occhio.x - p.x, occhio.z - p.y) } else { s.pos = V3(occhio.x, 0, occhio.z - 3) }
         s.sguardo = V3(0, 1.4, 3); n.t = 8; return n
     }
