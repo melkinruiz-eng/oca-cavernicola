@@ -62,6 +62,8 @@ extension Quat { var simd: simd_quatf { simd_quatf(ix: x, iy: y, iz: z, r: w) } 
     func disegna(_ p: Pianta?, mira: V2? = nil, primo: V2? = nil) {
         vuota(linee); if let m = mira { mirino.position = m.alto(0.01); mirino.isEnabled = true } else { mirino.isEnabled = false }; tappeto(p?.pavimento); guard let p else { return }
         let bianco = UnlitMaterial(color: .white), verde = UnlitMaterial(color: .systemGreen), blu = UnlitMaterial(color: .systemTeal), arancio = UnlitMaterial(color: .systemOrange)
+        if p.pavimento != nil { var velo = UnlitMaterial(color: .white); velo.blending = .transparent(opacity: .init(scale: 0.22)); velo.faceCulling = .none
+            for m in p.muri where m.finto != true { let e = ModelEntity(mesh: .generatePlane(width: max(0.05, m.lungo), height: 1.6), materials: [velo]), d = m.b - m.a; e.position = ((m.a + m.b) / 2).alto(0.8); e.orientation = Quat(asse: .su, atan2(-d.y, d.x)).simd; linee.addChild(e); linee.addChild(asta(m.a.alto(0.015), m.b.alto(0.015), 0.035, UnlitMaterial(color: .systemYellow))) } }
         for m in p.pavimento == nil ? p.muri : [] { linee.addChild(asta(m.a.alto(0.01), m.b.alto(0.01), 0.025, bianco)); linee.addChild(asta(m.a.alto(0), m.a.alto(m.alto), 0.015, bianco)) }
         for q in p.passaggi { let m = q.tipo == .finestra ? blu : verde, a0 = q.a.alto(q.basso), a1 = q.a.alto(q.alto), b0 = q.b.alto(q.basso), b1 = q.b.alto(q.alto); for (x, y) in [(a0, a1), (b0, b1), (a1, b1), (a0, b0)] { linee.addChild(asta(x, y, 0.03, m)) } }
         for o in p.mobili { let C = [V2(-1, -1), V2(1, -1), V2(1, 1), V2(-1, 1)].map { o.fuori(V2($0.x * o.largo / 2, $0.y * o.fondo / 2)) }; for i in 0..<4 { linee.addChild(asta(C[i].alto(o.alto), C[(i + 1) % 4].alto(o.alto), 0.018, arancio)); linee.addChild(asta(C[i].alto(0), C[i].alto(o.alto), 0.012, arancio)) } }
@@ -73,6 +75,17 @@ extension Quat { var simd: simd_quatf { simd_quatf(ix: x, iy: y, iz: z, r: w) } 
         for q in F { let b = UInt32(P.count); P += [V3(q.x - m, 0.006, q.y - m), V3(q.x - m, 0.006, q.y + m), V3(q.x + m, 0.006, q.y + m), V3(q.x + m, 0.006, q.y - m)]; I += [b, b + 1, b + 2, b, b + 2, b + 3] }
         var d = MeshDescriptor(name: "pavimento"); d.positions = MeshBuffers.Positions(P); d.primitives = .triangles(I); guard let mesh = try? MeshResource.generate(from: [d]) else { return }
         var c = UnlitMaterial(color: UIColor(red: 0.1, green: 0.75, blue: 1, alpha: 1)); c.blending = .transparent(opacity: .init(scale: 0.45)); stuoia.model = ModelComponent(mesh: mesh, materials: [c])
+    }
+    /// quello che ARKit ha riconosciuto: i contorni del pavimento e i muri. Un piano verticale basso e' un mobile, non un muro
+    func superfici() -> ([[V2]], [Muro]) {
+        var C: [[V2]] = [], M: [Muro] = []
+        for a in vista.session.currentFrame?.anchors.compactMap({ $0 as? ARPlaneAnchor }) ?? [] {
+            let P = a.geometry.boundaryVertices.map { v -> V3 in let q = a.transform * SIMD4<Float>(v.x, v.y, v.z, 1); return V3(q.x, q.y - terra, q.z) }; if P.count < 3 { continue }
+            if a.alignment == .horizontal { if abs(P[0].y) < 0.12 { C.append(P.map { $0.piano }) }; continue }
+            let y = a.transform.columns.1, n = V2(y.x, y.z).unitario, d = V2(-n.y, n.x), c = P.reduce(V3(0, 0, 0), +) / Float(P.count), T = P.map { ($0.piano - c.piano).per(d) }, u = T.min()!, v = T.max()!, alto = P.map { $0.y }.max()!
+            var vero = false; if case .wall = a.classification { vero = true }; if v - u > 0.4 && (alto > 1.15 || (vero && alto > 0.7)) { M.append(Muro(a: c.piano + d * u, b: c.piano + d * v, alto: 2.5)) }
+        }
+        return (C, M)
     }
     func sposta(mirino p: V2?) { if let p { mirino.position = p.alto(0.01) }; mirino.isEnabled = p != nil }
     /// muri invisibili: chi sta dietro non si vede. I mobili solo senza sensore, che da solo li riconosce meglio

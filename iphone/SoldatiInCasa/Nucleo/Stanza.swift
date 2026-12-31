@@ -1,7 +1,8 @@
 // La stanza: muri, porte, mobili e pavimento. Dice dove si puo' camminare, da dove si entra e dietro che cosa ci si ripara.
 import Foundation
 
-struct Muro: Codable, Equatable { var a: V2, b: V2, alto: Float = 2.7; var lungo: Float { a.dista(b) } }
+/// finto = messo solo per nascondere chi aspetta accanto a una porta, non si disegna
+struct Muro: Codable, Equatable { var a: V2, b: V2, alto: Float = 2.7, finto: Bool? = nil; var lungo: Float { a.dista(b) } }
 struct Passaggio: Codable, Equatable {
     enum Tipo: String, Codable { case porta, finestra, apertura }
     var tipo: Tipo, a: V2, b: V2, basso: Float = 0, alto: Float = 2.1, aperta = false
@@ -50,8 +51,8 @@ func taglio(_ p: V2, _ q: V2, _ a: V2, _ b: V2) -> (Float, Float)? {
 }
 
 final class Stanza {
-    struct Entrata { let porta: Passaggio; /// dove aspetta, di lato alla porta
-        let attesa: V2, fuori: V2, soglia: V2, dentro: V2 }
+    struct Entrata { let porta: Passaggio; /// di quanto aspetta di lato, nascosto dal muro
+        let lato: V2, fuori: V2, soglia: V2, dentro: V2 }
     struct Riparo { let mobile: Mobile; let punto: V2 }
     static let LATO: Float = 0.1, CORPO: Float = 0.24
     let pianta: Pianta; private(set) var pezzi: [Muro] = [], entrate: [Entrata] = []
@@ -68,7 +69,7 @@ final class Stanza {
             if chiusi.contains(where: { distaSegmento(q, $0.a, $0.b) < Self.LATO * 0.8 }) { barriera[i] = true } }
         // dentro = tutto quello che si raggiunge dal centro senza attraversare muri o porte
         if let F = p.pavimento { colora(F) } else if let c = cella(centro) { var coda = [c]; interna[c] = true; while let i = coda.popLast() { let x = i % nx, z = i / nx; for (u, v) in [(1, 0), (-1, 0), (0, 1), (0, -1)] { let a = x + u, b = z + v; if a < 0 || b < 0 || a >= nx || b >= nz { continue }; let k = b * nx + a; if !interna[k] && !barriera[k] { interna[k] = true; coda.append(k) } } } }
-        for q in p.porte { let n0 = V2(q.b.y - q.a.y, q.a.x - q.b.x).unitario, c = q.centro, n = dentro(c + n0 * 0.4) ? n0 : dentro(c - n0 * 0.4) ? -n0 : ((centro - c).per(n0) > 0 ? n0 : -n0); if let e = vicina(c + n * 0.6, entro: p.pavimento == nil ? 0.9 : 1.6, interna: true) { let f = c - n * 0.95, l = V2(-n.y, n.x) * (p.pavimento == nil ? 0 : 0.85); entrate.append(Entrata(porta: q, attesa: f + l, fuori: f, soglia: c, dentro: e)) } }
+        for q in p.porte { let n0 = V2(q.b.y - q.a.y, q.a.x - q.b.x).unitario, c = q.centro, n = dentro(c + n0 * 0.4) ? n0 : dentro(c - n0 * 0.4) ? -n0 : ((centro - c).per(n0) > 0 ? n0 : -n0); if let e = vicina(c + n * 0.6, entro: p.pavimento == nil ? 0.9 : 1.6, interna: true) { let f = c - n * 0.95, l = V2(-n.y, n.x) * (p.pavimento == nil ? 0 : 0.85); entrate.append(Entrata(porta: q, lato: l, fuori: f, soglia: c, dentro: e)) } }
     }
     /// si cammina solo sul pavimento colorato, un passo dentro dal bordo. Conta la macchia piu' grande
     private func colora(_ F: [V2]) {

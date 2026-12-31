@@ -11,11 +11,11 @@ import UIKit
     enum Schermo: Equatable { case menu, scansione, elabora, segna, ritrova, controlla, gioca, fine(vinta: Bool) }
     static let CARICATORE = 30
     @Published var schermo = Schermo.menu; @Published var stanze: [Salvata] = Archivio.tutte(); @Published var errore: String?; @Published var avviso: String?
-    @Published var pianta = Pianta(); @Published var segni = Segnatura(); @Published var tipo = Mobile.Tipo.divano; @Published var miraVa = false; @Published var pavimentoVisto = false; @Published var sulMobile = false; @Published var fermoTroppo = false
+    @Published var pianta = Pianta(); @Published var segni = Segnatura(); @Published var tipo = Mobile.Tipo.divano; @Published var miraVa = false; @Published var pavimentoVisto = false; @Published var sulMobile = false; @Published var sulMuro = false; @Published var fermoTroppo = false
     @Published var vita = 5; @Published var colpi = Gioco.CARICATORE; @Published var restanti = 0; @Published var ricarica = false; @Published var rosso = 0.0; @Published var freccia: Double?; @Published var centro = false
     let difficolta = 6
     private(set) var scena: Scena?; private(set) var vistaScansione: RoomCaptureView?; private let ascolto = AscoltoScansione(), suoni = Suoni()
-    private var sessione: ARSession?, modelli: Modelli?, partita: Partita?, giro: Cancellable?, aperta: UUID?, mappa: ARWorldMap?, mirato: V2?, attesa: Float = 0, cadenza: Float = 0, tRicarica: Float = 0, nuova = false, giroScansione = 0, stabile: Float = 0, giu: Float = 0, quotaPrima: Float = 99, vecchie = 0, ridipingi: Float = 0
+    private var sessione: ARSession?, modelli: Modelli?, partita: Partita?, giro: Cancellable?, aperta: UUID?, mappa: ARWorldMap?, mirato: V2?, attesa: Float = 0, cadenza: Float = 0, tRicarica: Float = 0, nuova = false, giroScansione = 0, stabile: Float = 0, giu: Float = 0, quotaPrima: Float = 99, vecchie = 0, ridipingi: Float = 0, guarda: Float = 0
     var grilletto = false
     private let botta = UIImpactFeedbackGenerator(style: .heavy), ferita = UINotificationFeedbackGenerator()
 
@@ -59,10 +59,11 @@ import UIKit
         guard schermo == .segna, let sc = scena, let p = mirato else { return }
         if segni.segna(p, tipo: tipo, da: sc.occhio.p.piano) { botta.impactOccurred() } else { ferita.notificationOccurred(.warning) }; ridisegna()
     }
+    func togliMuro() { guard let o = scena?.occhio else { return }; if segni.togliMuro(da: o.p.piano, verso: o.avanti.piano) { botta.impactOccurred() } else { ferita.notificationOccurred(.warning) }; ridisegna() }
     func annulla() { segni.annulla(); ridisegna() }
     func avanti() { segni.avanti(); ridisegna() }
     /// la stanza segnata e' gia' quella che vedi: si gioca subito
-    func pronta() { guard schermo == .segna, segni.siVaAvanti, segni.passo != .pavimento else { return }; pianta = segni.pianta; let usati = Set(stanze.map { $0.pianta.nome }); gioca(nome: (1...).lazy.map { "Stanza \($0)" }.first { !usati.contains($0) }!) }
+    func pronta() { guard schermo == .segna, segni.siVaAvanti, segni.passo != .pavimento, segni.passo != .muri else { return }; pianta = segni.pianta; let usati = Set(stanze.map { $0.pianta.nome }); gioca(nome: (1...).lazy.map { "Stanza \($0)" }.first { !usati.contains($0) }!) }
     private func ridisegna() { scena?.disegna(segni.pianta, mira: mirato, primo: segni.primo) }
 
     // MARK: una stanza gia' salvata
@@ -113,7 +114,7 @@ import UIKit
         }
     }
     private func mira(_ sc: Scena, _ dt: Float) {
-        let c = CGPoint(x: sc.vista.bounds.midX, y: sc.vista.bounds.midY), occhio = sc.vista.cameraTransform.translation.y; var p: V2?, sopra = false
+        let c = CGPoint(x: sc.vista.bounds.midX, y: sc.vista.bounds.midY), occhio = sc.vista.cameraTransform.translation.y; var p: V2?, sopra = false, muro = false
         func quota(_ t: ARRaycastQuery.Target) -> Float? { sc.vista.raycast(from: c, allowing: t, alignment: .horizontal).first.map { $0.worldTransform.columns.3.y } }
         let y = quota(.existingPlaneGeometry) ?? quota(.estimatedPlane)
         if !pavimentoVisto { // il pavimento e' la superficie bassa: tavoli e letti non valgono
@@ -123,7 +124,9 @@ import UIKit
             if !sopra, let r = sc.vista.ray(through: c), r.direction.y < -0.12 { let t = (sc.terra - r.origin.y) / r.direction.y; if t > 0 && t < 5 { p = V2(r.origin.x + r.direction.x * t, r.origin.z + r.direction.z * t) } }
         }
         if sulMobile != sopra { sulMobile = sopra }
-        if segni.passo == .pavimento && pavimentoVisto { segni.dipingi(p); ridipingi += dt; if segni.caselle.count != vecchie && ridipingi > 0.12 { ridipingi = 0; vecchie = segni.caselle.count; sc.tappeto(segni.pavimento) } }
+        if let q = p, segni.passo == .pavimento, Muri.inMezzo(sc.occhio.p.piano, q, segni.muri) { p = nil; muro = true }; if sulMuro != muro { sulMuro = muro }
+        if pavimentoVisto && (segni.passo == .pavimento || segni.passo == .muri) { guarda += dt; if guarda > 0.35 { guarda = 0; let (C, M) = sc.superfici(); segni.contorni = C; let prima = segni.muri.count; if segni.vedi(M) { ridisegna(); if segni.muri.count > prima { UIImpactFeedbackGenerator(style: .light).impactOccurred() } } } }
+        if segni.passo == .pavimento && pavimentoVisto { segni.dipingi(p, da: sc.occhio.p.piano); ridipingi += dt; if segni.caselle.count != vecchie && ridipingi > 0.12 { ridipingi = 0; vecchie = segni.caselle.count; sc.tappeto(segni.pavimento) } }
         mirato = p; if miraVa != (p != nil) { miraVa = p != nil }; sc.sposta(mirino: p)
     }
     private func gioca(_ dt: Float, _ sc: Scena, _ o: V3, _ avanti: V3, _ alto: V3, _ pronto: Bool) {

@@ -67,7 +67,8 @@ struct Segna: View {
     var spiega: String {
         if !g.pavimentoVisto { return "Inquadra il pavimento libero e muovi piano il telefono: lo cerco io." }
         switch g.segni.passo {
-        case .pavimento: return g.sulMobile ? "Questo non è pavimento: salto." : "Passa il telefono sul pavimento: si colora. Il disordine lascialo fuori."
+        case .pavimento: return g.sulMuro ? "Qui c'è un muro: oltre non coloro." : g.sulMobile ? "Questo non è pavimento: salto." : "Passa il telefono sul pavimento e guarda anche i muri: quelli che riconosco si illuminano."
+        case .muri: return "Muri trovati: \(g.segni.muri.count). Ne manca uno? Mettiti dritto davanti, punta dove tocca terra e premi."
         case .porte: return "Da dove entrano? Punta per terra in mezzo a una porta e premi. Segnate: \(g.segni.passaggi.count)"
         case .ripari: return g.segni.primo == nil ? "Scegli il mobile, poi punta per terra un angolo davanti. Fatti: \(g.segni.mobili.count)" : "Adesso l'altro angolo davanti dello stesso mobile." }
     }
@@ -79,6 +80,9 @@ struct Segna: View {
                 switch g.segni.passo {
                 case .pavimento:
                     if g.pavimentoVisto { Text("Colorati \(Int(g.segni.metriQuadri)) metri quadri").bold().padding(10).background(Color.black.opacity(0.65)).clipShape(Capsule()); HStack { Pulsante("Ricomincia", pieno: false) { g.annulla() }; Pulsante("Fatto") { g.avanti() }.opacity(g.segni.siVaAvanti ? 1 : 0.4) } }
+                case .muri:
+                    Pulsante("Qui c'è un muro", pieno: g.segni.muri.count < 3) { g.punto() }.opacity(g.miraVa ? 1 : 0.4)
+                    HStack { Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante("Togli muro", pieno: false) { g.togliMuro() }; Pulsante("Avanti", pieno: g.segni.muri.count >= 3) { g.avanti() } }
                 case .porte:
                     Pulsante("Entrano da qui", pieno: g.segni.passaggi.isEmpty) { g.punto() }.opacity(g.miraVa ? 1 : 0.4); Pulsante("Gioca", pieno: !g.segni.passaggi.isEmpty) { g.pronta() }
                     HStack { Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante("Aggiungi ripari", pieno: false) { g.avanti() } }
@@ -100,7 +104,7 @@ struct Disegno: View { // la pianta vista dall'alto
             func riga(_ P: [V2], _ col: Color, _ w: CGFloat) { var l = Path(); l.addLines(P.map(q)); c.stroke(l, with: .color(col), lineWidth: w) }
             for x in p.mobili { let u = x.largo / 2, v = x.fondo / 2; riga([V2(-u, -v), V2(u, -v), V2(u, v), V2(-u, v), V2(-u, -v)].map(x.fuori), .orange, 2) }
             for x in p.pavimento ?? [] { let m = Segnatura.LATO / 2; riga([x - V2(m, 0), x + V2(m, 0)], .cyan.opacity(0.45), CGFloat(m * 2 * k)) }
-            if p.pavimento == nil { for x in p.muri { riga([x.a, x.b], .white, 3) } }; for x in p.passaggi { riga([x.a, x.b], x.tipo == .finestra ? .cyan : .green, 6) }
+            for x in p.muri where x.finto != true { riga([x.a, x.b], .white, 3) }; for x in p.passaggi { riga([x.a, x.b], x.tipo == .finestra ? .cyan : .green, 6) }
         }.frame(height: 170)
     }
 }
