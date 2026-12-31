@@ -12,7 +12,7 @@ extension Quat { var simd: simd_quatf { simd_quatf(ix: x, iy: y, iz: z, r: w) } 
     init() throws {
         func file(_ n: String, _ x: String) throws -> Data { guard let u = Bundle.main.url(forResource: n, withExtension: x) else { throw Errore.manca(n + "." + x) }; return try Data(contentsOf: u) }
         mov = try Movimenti(json: file("soldato", "json"), bin: file("soldato", "bin")); soldato = try Entity.load(named: "soldato"); mitra = try Entity.load(named: "mitra")
-        func velo(_ n: String) throws -> UnlitMaterial { let t = try TextureResource.load(named: n), x = MaterialParameters.Texture(t); var m = UnlitMaterial(); m.color = .init(tint: .white, texture: x); m.blending = .transparent(opacity: .init(scale: 1, texture: x)); m.faceCulling = .none; return m }
+        func velo(_ n: String) throws -> UnlitMaterial { let t = try TextureResource.load(named: n), x = MaterialParameters.Texture(t); var m = UnlitMaterial(); m.color = .init(tint: .white, texture: x); m.blending = .transparent(opacity: .init(scale: 1, texture: x)); if #available(iOS 18.0, *) { m.faceCulling = .none }; return m }
         vampata = try velo("vampata.png"); ombra = try velo("ombra.png")
         if Corpo.ossa(soldato).isEmpty { throw Errore.manca("ossa del soldato") }
     }
@@ -62,7 +62,7 @@ extension Quat { var simd: simd_quatf { simd_quatf(ix: x, iy: y, iz: z, r: w) } 
     func disegna(_ p: Pianta?, mira: V2? = nil, primo: V2? = nil) {
         vuota(linee); if let m = mira { mirino.position = m.alto(0.01); mirino.isEnabled = true } else { mirino.isEnabled = false }; tappeto(p?.pavimento); guard let p else { return }
         let bianco = UnlitMaterial(color: .white), verde = UnlitMaterial(color: .systemGreen), blu = UnlitMaterial(color: .systemTeal), arancio = UnlitMaterial(color: .systemOrange)
-        if p.pavimento != nil { var velo = UnlitMaterial(color: .white); velo.blending = .transparent(opacity: .init(scale: 0.22)); velo.faceCulling = .none
+        if p.pavimento != nil { var velo = UnlitMaterial(color: .white); velo.blending = .transparent(opacity: .init(scale: 0.22)); if #available(iOS 18.0, *) { velo.faceCulling = .none }
             for m in p.muri where m.finto != true { let e = ModelEntity(mesh: .generatePlane(width: max(0.05, m.lungo), height: 1.6), materials: [velo]), d = m.b - m.a; e.position = ((m.a + m.b) / 2).alto(0.8); e.orientation = Quat(asse: .su, atan2(-d.y, d.x)).simd; linee.addChild(e); linee.addChild(asta(m.a.alto(0.015), m.b.alto(0.015), 0.035, UnlitMaterial(color: .systemYellow))) } }
         for m in p.pavimento == nil ? p.muri : [] { linee.addChild(asta(m.a.alto(0.01), m.b.alto(0.01), 0.025, bianco)); linee.addChild(asta(m.a.alto(0), m.a.alto(m.alto), 0.015, bianco)) }
         for q in p.passaggi { let m = q.tipo == .finestra ? blu : verde, a0 = q.a.alto(q.basso), a1 = q.a.alto(q.alto), b0 = q.b.alto(q.basso), b1 = q.b.alto(q.alto); for (x, y) in [(a0, a1), (b0, b1), (a1, b1), (a0, b0)] { linee.addChild(asta(x, y, 0.03, m)) } }
