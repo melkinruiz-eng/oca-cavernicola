@@ -58,4 +58,4 @@ export function passo(dt, P, massimo, camera, stretto) {
   const l = 1 - U.buio.value * .62; cielo.intensity = 2.2 * l * Math.max(.5, U.luce.value.g); sole.intensity = 2.3 * l * Math.max(.5, U.luce.value.g); lampo.intensity = vT > 0 ? 1.2 : 0;
 }
 // da dove partono i colpi, nel mondo grande
-export const canna = (camera, v) => v.set(.022, -.085, -.62).applyQuaternion(camera.quaternion);
+export const canna = (camera, v) => v.set(.022, -.085, -.62).applyQuaternion(camera.quaternion).add(camera.position);

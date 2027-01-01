@@ -3,9 +3,12 @@ import * as Pi from './pianta.js';
 import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from '../../lib/three/examples/jsm/utils/SkeletonUtils.js';
-import { scena, nuovaOmbra, nuovoVarco, varcoACaso, schizza, PAV, TLUCE } from './mondo.js';
+import { scena, camera, nuovaOmbra, nuovoVarco, varcoACaso, schizza, PAV, TLUCE } from './mondo.js';
+import * as Strega from './strega.js';
 import { suona } from './suoni.js';
 import { annuncia } from './eventi.js';
+import { fissa as fissa_ } from './varchi.js';
+import * as Cose from './cose.js';
 import { materialeMostro } from './materiali.js';
 // alt = altezza in metri, vol = quota di volo (niente = cammina), vel = metri al secondo, spara = ogni quanti secondi
 // debole = altezza del punto debole (bocca, occhio) in quote di alt dal centro, dritto = consiglio mostrato la prima volta
@@ -23,6 +26,8 @@ export const TIPI = {
   zombina: { nome: 'Spettinata', alt: 1.12, vita: 2.4, vel: .72, danno: 10, punti: 190, tinta: 0x4fb8a8, verso: 'zombi', debole: .3, davanti: .24, largo: .46, tomba: true, scatti: true, dritto: 'Barcolla, poi scatta all\'improvviso' },
   cyclops: { nome: 'Ciclope', alt: 1.75, vita: 45, vel: .55, danno: 20, punti: 2500, tinta: 0xe0a05a, verso: 'gigante', capo: true, spara: 4, debole: .08, dritto: 'Mira all\'occhio!' },
   yellowdragon: { nome: 'Drago', alt: 1.35, vol: .1, vita: 50, vel: .7, danno: 16, punti: 4000, tinta: 0xd9ac27, verso: 'gigante', capo: true, spara: 3, resta: 2.6, debole: 0, dritto: 'Quando si gonfia, mira alla bocca' },
+  // si comanda da sola: vedi strega.js. anello = quanto e' grande il segno sul punto debole, scudo = quanto passa dei colpi dati fuori dal cuore
+  strega: { nome: 'Strega Madre', alt: 1.8, vol: -.3, vita: 170, vel: .95, danno: 22, punti: 6000, tinta: 0x8fe03a, verso: 'strega', capo: true, strega: true, debole: .1, davanti: .14, largo: .24, anello: .3, scudo: .4, dritto: 'Quando alza le braccia, mira al cuore verde' },
 };
 const CARTE = {}, riserva = {}, C = new THREE.Vector3(), D = new THREE.Vector3(), LATO = new THREE.Vector3(), PD = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 export const vivi = [], palle = [];
@@ -30,7 +35,7 @@ export const vivi = [], palle = [];
 export const modello = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); const s = atob((await r.json()).glb), b = new Uint8Array(s.length); for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i); return new GLTFLoader().parseAsync(b.buffer, ''); };
 export async function carica(url, avanza) {
   let fatti = 0; const nomi = Object.keys(TIPI);
-  await Promise.all(nomi.map(async n => { const g = await modello(`${url}${n}.json`), clip = {}; for (const a of g.animations) { const k = a.name.split('|').pop().replace(/\.\d+$/, ''); if (!clip[k]) clip[k] = a; }
+  await Promise.all(nomi.map(async n => { if (TIPI[n].strega) { CARTE[n] = Strega.costruisci(); avanza(++fatti / nomi.length); return; } const g = await modello(`${url}${n}.json`), clip = {}; for (const a of g.animations) { const k = a.name.split('|').pop().replace(/\.\d+$/, ''); if (!clip[k]) clip[k] = a; }
     g.scene.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g.scene, true); CARTE[n] = { s: g.scene, clip, h: b.max.y - b.min.y, y0: b.min.y }; avanza(++fatti / nomi.length); }));
 }
 const LONTANO = 1e4;
@@ -64,25 +69,25 @@ export function nasce(tipo, dove, durezza = 1, opz = {}) {
   m.piano.normal.copy(v.nor); m.piano.constant = -v.nor.dot(v.pos); m.da = v.pos.clone().addScaledVector(v.nor, -T.alt * .75); m.a = v.pos.clone().addScaledVector(v.nor, T.alt * (v.tipo === 'tomba' ? .52 : .75));
   if (v.tipo === 'porta' && T.vol == null) m.da.y = m.a.y = PAV + T.alt / 2;
   if (opz.spia) { m.p0 = v.pos.clone().addScaledVector(v.nor, v.tipo === 'tomba' ? T.alt * -.14 : v.tipo === 'pavimento' ? T.alt * .12 : v.tipo === 'soffitto' ? T.alt * .12 : -T.alt * .08); if (v.tipo === 'porta') { m.p0.y = PAV + Math.max(T.alt / 2, 1); LATO.set(-v.nor.z, 0, v.nor.x).multiplyScalar(Math.random() < .5 ? .3 : -.3); m.p0.add(LATO); m.da.add(LATO); m.in_.rotation.z = .3; } if (v.tipo === 'soffitto') m.in_.rotation.z = Math.PI; if (!v.fisso) v.vita = Math.max(v.vita, m.dura + 1.4); }
-  m.pos.copy(m.da); scena.add(m.g); m.ombra.visible = !opz.spia; vivi.push(m); if (m.coperchio) alza(m, 1); return m;
+  m.pos.copy(m.da); if (T.strega) Strega.nasce(m); scena.add(m.g); m.ombra.visible = !opz.spia; vivi.push(m); if (m.coperchio) alza(m, 1); return m;
 }
 export function via(m) { const i = vivi.indexOf(m); if (i >= 0) vivi.splice(i, 1); scena.remove(m.g); m.g.visible = true; m.ombra.visible = m.punto.visible = m.icona.visible = false; m.g.scale.set(1, 1, 1); m.in_.position.set(0, 0, 0); m.in_.rotation.set(0, 0, 0); for (const x of m.mats) if (x.userData.buca) x.userData.buca.bC.value = -1e4; (riserva[m.tipo] ||= []).push(m); }
 // --- cosa capita quando lo si colpisce
-export const mirabile = m => !(m.stato === 'muore' || m.stato === 'svanito' || (m.stato === 'esce' && m.t < .8) || (m.stato === 'spia' && m.t < .2));
+export const mirabile = m => !(m.stato === 'muore' || m.stato === 'svanito' || m.stato === 'dentro' || (m.stato === 'esce' && m.t < .8) || (m.stato === 'spia' && m.t < .2));
 export const para = m => !!m.coperchio && !m.aperta && m.stato !== 'spia' && m.stato !== 'muore';
-const locale = (m, q) => { const x = m.in_.rotation.x, y = m.T.debole * (Math.abs(m.in_.rotation.z) > 3 ? -1 : 1); const f = m.T.davanti || .42; return q.set(0, y * Math.cos(x) - f * Math.sin(x), f * Math.cos(x) + y * Math.sin(x)).multiplyScalar(m.T.alt); }; // rispetto al centro del mostro, che guarda sempre il giocatore
-export const punto = (m, q) => locale(m, q).applyAxisAngle(Y, Math.atan2(-m.pos.x, -m.pos.z)).add(m.pos);
+const locale = (m, q) => { if (m.T.strega && m.ossa) return Strega.cuore(m, q); const x = m.in_.rotation.x, y = m.T.debole * (Math.abs(m.in_.rotation.z) > 3 ? -1 : 1); const f = m.T.davanti || .42; return q.set(0, y * Math.cos(x) - f * Math.sin(x), f * Math.cos(x) + y * Math.sin(x)).multiplyScalar(m.T.alt); }; // rispetto al centro del mostro, che guarda sempre il giocatore
+export const punto = (m, q) => locale(m, q).applyAxisAngle(Y, m.T.strega ? m.g.rotation.y : Math.atan2(-m.pos.x, -m.pos.z)).add(m.pos);
 // 0 = corpo, 1 = punto debole, 2 = punto debole scoperto (quando si vede l'anello)
-export function critico(m, dir, cono = 0) { punto(m, PD); const a = PD.dot(dir), d = Math.sqrt(Math.max(0, PD.lengthSq() - a * a)); return d < m.T.alt * .2 + .018 * a + cono * a * .4 ? m.aperta ? 2 : 1 : 0; }
+export function critico(m, dir, cono = 0) { punto(m, PD).sub(camera.position); const a = PD.dot(dir), d = Math.sqrt(Math.max(0, PD.lengthSq() - a * a)); return d < (m.T.anello || m.T.alt) * (m.T.anello ? .5 : .2) + .018 * a + cono * a * .4 ? m.aperta ? 2 : 1 : 0; }
 export const MOLT = [1, 1.6, 3];
 const ACCADE = m => { m.piano.constant = LONTANO; m.mix.timeScale = 1; m.punto.visible = m.icona.visible = false; };
-export function stordisci(m, t = 1.6) { if (m.T.capo && m.stato === 'ruggito') return; if (['muore', 'spia', 'esce', 'svanito', 'entra', 'terra'].includes(m.stato)) return; m.stato = 'stordito'; m.t = 0; m.dura = t; m.dopo = 0; m.in_.scale.setScalar(m.k); for (const x of m.mats) { x.opacity = 1; x.emissive.set(0); } anima(m, 'No', false, .8); suona('stordito', senti(m.pos)); annuncia('stordito', { m }); }
+export function stordisci(m, t = 1.6) { if (m.T.capo && m.stato === 'ruggito') return; if (['muore', 'spia', 'esce', 'svanito', 'entra', 'terra', 'tuffo', 'dentro'].includes(m.stato)) return; m.stato = 'stordito'; m.t = 0; m.dura = t; m.dopo = 0; m.in_.scale.setScalar(m.k); for (const x of m.mats) { x.opacity = 1; x.emissive.set(0); } if (m.cosa) { toglipalla(m.cosa); m.cosa = null; } anima(m, 'No', false, .8); suona('stordito', senti(m.pos)); annuncia('stordito', { m }); }
 // lo zombie colpito al corpo cade di schiena e dopo un po' si rialza: una volta sola, e mai se il colpo era alla testa
 function atterra(m) { m.stato = 'terra'; m.t = 0; m.rialzato = true; m.vita = m.max * .35; m.pausa = m.dopo = 0; m.bocca = m.gonfia = false; m.in_.scale.setScalar(m.k); for (const x of m.mats) x.emissive.set(0); anima(m, 'Idle', false, .5); suona('tonfo', senti(m.pos)); annuncia('a-terra', { m }); }
 export function colpisci(m, danno, dir, spinta = .25, testa = 0) { // vero se e' morto
-  if (m.stato === 'muore' || m.stato === 'svanito') return false; if (m.stato === 'ruggito') danno *= .15; const spiava = m.stato === 'spia'; m.vita -= danno; m.lampo = 1; m.fisso = 0; m.spinta = Math.max(m.spinta, m.T.capo ? spinta * .15 : spinta); schizza(m.pos, m.T.tinta, 7, 1.8, .025);
+  if (m.stato === 'muore' || m.stato === 'svanito' || m.stato === 'dentro' || m.scappa) return false; if (m.stato === 'ruggito') danno *= .15; if (m.T.scudo && !testa && danno < 1e6) danno *= m.T.scudo; if (m.T.strega) m.ferite += danno; const spiava = m.stato === 'spia'; m.vita -= danno; m.lampo = 1; m.fisso = 0; m.spinta = Math.max(m.spinta, m.T.capo ? spinta * .15 : spinta); schizza(m.pos, m.T.tinta, 7, 1.8, .025);
   // i giganti cambiano modo di combattere a due terzi e a un terzo della vita, e nessun colpo salta una fase
-  if (m.T.capo && m.atto < 3 && m.vita <= m.max * (3 - m.atto) / 3) { m.vita = m.max * (3 - m.atto) / 3; if (m.stato !== 'esce') { m.atto++; m.stato = 'ruggito'; m.t = 0; m.evocato = false; m.pausa = m.dopo = 0; m.in_.scale.setScalar(m.k); anima(m, 'Bite_InPlace', false, .55); suona('ruggito', senti(m.pos)); annuncia('capo-fase', { m, fase: m.atto }); } return false; }
+  if (m.T.capo && m.atto < 3 && m.vita <= m.max * (3 - m.atto) / 3) { m.vita = m.max * (3 - m.atto) / 3; if (m.aFasi) { Strega.fuggi(m, ATTREZZI); annuncia('strega-scappa', { m }); return false; } if (m.stato !== 'esce' && m.stato !== 'tuffo') { m.atto++; m.stato = 'ruggito'; m.t = 0; m.evocato = false; m.pausa = m.dopo = 0; m.in_.scale.setScalar(m.k); anima(m, 'Bite_InPlace', false, .55); suona('ruggito', senti(m.pos)); annuncia('capo-fase', { m, fase: m.atto }); } return false; }
   if (m.vita <= 0 && m.T.rialza && !m.rialzato && !testa && danno < 8 && !spiava && m.stato !== 'esce') { atterra(m); return false; }
   if (m.vita <= 0) { m.stato = 'muore'; m.t = 0; m.sbalza = spiava; ACCADE(m); if (Math.abs(m.in_.rotation.z) > 3) m.in_.rotation.z = 0; if (m.az.Death) anima(m, 'Death', true); schizza(m.pos, m.T.tinta, m.T.capo ? 80 : 24, m.T.capo ? 4 : 2.8, m.T.capo ? .07 : .045); if (m.divide && !spiava && danno < 8) sdoppia(m); return true; }
   if (spiava) { m.t = Math.max(m.t, m.dura - .3); return false; }
@@ -99,8 +104,8 @@ function sdoppia(m) {
 }
 // il ladro scappa verso il varco piu' vicino; se non ce n'e' ne apre uno
 export function fuggi(m, bottino, fissi = []) {
-  let v = null, b = 6; for (const q of fissi) { const d = q.pos.distanceTo(m.pos); if (d < b && Math.hypot(q.pos.x, q.pos.z) > 1.6) { b = d; v = q; } }
-  if (!v) { const s = Math.random() < .5 ? -1 : 1; v = nuovoVarco(varcoACaso(Math.atan2(m.pos.x, -m.pos.z) + s * (.35 + Math.random() * .4), 'pavimento')); v.vita = 9; } m.meta = v; m.bottino = bottino; m.stato = 'fugge'; m.t = 0; m.spinta = 0; for (const x of m.mats) x.emissive.set(0); m.in_.scale.setScalar(m.k); anima(m, 'Dance', false, 1.8); suona('ruba', senti(m.pos));
+  let v = null, b = 6; if (Pi.fissa()) b = 99; for (const q of fissi) { const d = q.pos.distanceTo(m.pos); if (d < b && Math.hypot(q.pos.x, q.pos.z) > (b > 90 || Pi.fissa() ? 1 : 1.6)) { b = d; v = q; } }
+  if (!v) { const s = Math.random() < .5 ? -1 : 1; v = nuovoVarco(varcoACaso(Math.atan2(m.pos.x, -m.pos.z) + s * (.35 + Math.random() * .4), 'pavimento')); if (Pi.fissa()) fissa_(v); else v.vita = 9; } m.meta = v; m.bottino = bottino; m.stato = 'fugge'; m.t = 0; m.spinta = 0; for (const x of m.mats) x.emissive.set(0); m.in_.scale.setScalar(m.k); anima(m, 'Dance', false, 1.8); suona('ruba', senti(m.pos));
 }
 // tenerlo nel mirino senza sparare: il fantasma si dissolve e riappare da un'altra parte
 export const FISSA = 1.25;
@@ -108,8 +113,12 @@ export function fissa(chi, dt) { for (const m of vivi) if (m.T.svanisce) m.fisso
 // --- palle sputate
 const GPALLA = new THREE.IcosahedronGeometry(.09, 1), scorta = [];
 export function spara(m, lato = 0) { const T = m.T; let g = scorta.pop(); if (!g) { g = new THREE.Mesh(GPALLA, new THREE.MeshLambertMaterial({ emissiveIntensity: .5 })); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: TLUCE, transparent: true, depthWrite: false })); s.scale.setScalar(.5); g.add(s); } g.material.color.set(T.tinta); g.material.emissive.set(T.tinta); g.children[0].material.color.set(T.tinta); if (m.in_) punto(m, g.position); else g.position.copy(m.pos); if (lato) g.position.addScaledVector(LATO.set(-m.pos.z, 0, m.pos.x).normalize(), lato); scena.add(g); palle.push({ g, danno: Math.round(T.danno * (T.capo ? .45 : .7) * (m.dm || 1)), tinta: T.tinta, vel: (T.capo ? 2.4 : 1.9) * Math.min(1, m.vm || 1) }); }
-export const toglipalla = p => { const i = palle.indexOf(p); if (i < 0) return; palle.splice(i, 1); scena.remove(p.g); scorta.push(p.g); };
-export function sposta(x, z) { for (const m of vivi) { m.pos.x -= x; m.pos.z -= z; for (const k of ['da', 'a', 'p0', 'p1']) if (m[k]) { m[k].x -= x; m[k].z -= z; } if (m.stato === 'esce' || m.stato === 'spia') m.piano.constant += m.piano.normal.x * x + m.piano.normal.z * z; m.ombra.position.x -= x; m.ombra.position.z -= z; } for (const p of palle) { p.g.position.x -= x; p.g.position.z -= z; } }
+export const toglipalla = p => { const i = palle.indexOf(p); if (i < 0) return; palle.splice(i, 1); scena.remove(p.g); if (p.cosa) Cose.ritrova(p); else scorta.push(p.g); };
+// la strega tira una cosa: prima ce l'ha in mano, poi vola. Una zucca colpita si spacca in due zucchine
+export const tira = (m, c) => { const p = Cose.crea(c, m.T.danno * (m.dm || 1)); palle.push(p); return p; };
+export function spacca(p) { Cose.botto(p); if (p.cosa !== 'zucca' || p.piccola < 1 || p.inMano) return; for (const l of [-.5, .5]) { const q = Cose.crea('zucca', p.danno / .75, .6); q.g.position.copy(p.g.position); q.g.scale.setScalar(.5); Cose.parti(q, l, .62); palle.push(q); } }
+export function sposta(x, z) { for (const m of vivi) { m.pos.x -= x; m.pos.z -= z; for (const k of ['da', 'a', 'p0', 'p1']) if (m[k]) { m[k].x -= x; m[k].z -= z; } if (m.stato === 'esce' || m.stato === 'spia') m.piano.constant += m.piano.normal.x * x + m.piano.normal.z * z; m.ombra.position.x -= x; m.ombra.position.z -= z; } for (const p of palle) for (const q of [p.g.position, p.p0, p.meta]) if (q) { q.x -= x; q.z -= z; } }
+const ATTREZZI = { vivi, palle, tira, lascia: p => Cose.parti(p), anima, spara, stordisci, via, orecchio: p => senti(p), occhio: camera.position, sguardo: () => { camera.getWorldDirection(C); return Math.atan2(C.x, -C.z); }, libero: varcoACaso, pipistrello: () => {} };
 let quiete = 0; // dopo un attacco alle spalle, per un po' nessun altro puo' attaccare da dietro
 export function pulisci() { quiete = 0; while (vivi.length) via(vivi[0]); while (palle.length) toglipalla(palle[0]); }
 let senti = p => p;
@@ -117,8 +126,8 @@ const dietro = p => { const q = senti(p); return -q.z < Math.hypot(q.x, q.y, q.z
 function alza(m, k) { const c = m.coperchio, a = m.T.alt; c.position.x += ((m.aperta ? .52 * a : -.02) - c.position.x) * k; c.position.y += ((m.aperta ? -.3 * a : -.1 * a) - c.position.y) * k; c.position.z += ((m.aperta ? .3 * a : .6 * a) - c.position.z) * k; c.rotation.y += ((m.aperta ? 1.1 : 0) - c.rotation.y) * k; }
 export function parato(m) { m.scossa = 1; m.spinta = Math.max(m.spinta, .1); if (m.coperchio) { C.copy(m.coperchio.position).applyAxisAngle(Y, m.g.rotation.y).add(m.pos); schizza(C, 0xffe9a0, 6, 2.4, .014); } suona('parata', senti(m.pos)); annuncia('parato', { m }); }
 // un passo di tutti. morde(m) quando il mostro arriva addosso, palla(p) quando un proiettile colpisce, rientra(m, perche') quando torna in un varco, evoca(m) quando un gigante chiama aiuto
-export function passo(dt, { morde, palla, orecchio, rientra, evoca }) {
-  senti = orecchio; quiete = Math.max(0, quiete - dt); let attacchi = 0; for (const m of vivi) if (m.stato === 'carica' || m.stato === 'salta') attacchi++;
+export function passo(dt, { morde, palla, orecchio, rientra, evoca, pipistrello }) {
+  senti = orecchio; ATTREZZI.pipistrello = pipistrello || (() => {}); quiete = Math.max(0, quiete - dt); let attacchi = 0; for (const m of vivi) if (m.stato === 'carica' || m.stato === 'salta') attacchi++;
   for (let i = vivi.length; i--;) { const m = vivi[i], T = m.T, p = m.pos; m.t += dt; m.eta += dt; m.mix.update(dt); const vola = T.vol != null, capo = T.capo, furia = capo ? [1, 1.25, 1.55][m.atto - 1] : 1, vel = T.vel * m.vm * furia;
     if (m.lampo > 0) { m.lampo = Math.max(0, m.lampo - dt * 6); for (const x of m.mats) x.emissive.setScalar(m.lampo * .8); }
     if (m.stato === 'muore') { if (m.sbalza) p.lerp(m.a, Math.min(1, dt * 9)); else if (vola) p.y = Math.max(PAV + T.alt * .3, p.y - dt * 2.4); if (vola) m.in_.rotation.z += dt * 7; const k = Math.max(0, 1 - Math.max(0, m.t - .45) * 3); m.in_.scale.setScalar(m.k * Math.max(.001, k)); if (m.coperchio) m.coperchio.scale.setScalar(T.alt * .4 * Math.max(.001, k)); m.ombra.scale.setScalar(Math.max(.001, k * T.alt)); if (k <= 0) { if (m.coperchio) m.coperchio.scale.setScalar(T.alt * .4); via(m); } continue; }
@@ -131,7 +140,8 @@ export function passo(dt, { morde, palla, orecchio, rientra, evoca }) {
       p.lerpVectors(m.da, m.a, e); if (!m.detto && m.t > .5) { m.detto = true; suona('verso', orecchio(p), T.verso); } if (u >= 1) { m.stato = 'va'; m.detto = false; m.piano.constant = LONTANO; m.t = 0; m.cade = 0; passeggia(m); } }
     const r = Math.hypot(p.x, p.z) || .01, vicino = capo ? 2.1 : T.piccolo ? 1.2 : 1.45; D.set(-p.x / r, 0, -p.z / r); const su_ = vola || !Pi.pianta.usa ? 0 : Pi.quota(p.x, p.z, m.r), alto = vola ? T.vol : PAV + T.alt / 2 + su_; /* sul divano e sul letto ci si sale */
     if (m.spinta > 0 && !['esce', 'spia', 'svanito', 'fugge', 'entra', 'terra'].includes(m.stato)) { const s = m.spinta * Math.min(1, dt * 9); m.spinta = m.spinta - s < .01 ? 0 : m.spinta - s; if (r < 4.2 && r + s < Pi.limite(p.x, p.z)) p.addScaledVector(D, -s); }
-    if (m.stato === 'va') { m.pausa = Math.max(0, m.pausa - dt); if (m.dopo) { m.dopo -= dt; if (m.dopo <= 0) { m.dopo = 0; passeggia(m); } }
+    if (T.strega && Strega.SUE[m.stato]) { if (Strega.passo(m, dt, ATTREZZI)) continue; }
+    else if (m.stato === 'va') { m.pausa = Math.max(0, m.pausa - dt); if (m.dopo) { m.dopo -= dt; if (m.dopo <= 0) { m.dopo = 0; passeggia(m); } }
       // il diavolaccio tiene alto il coperchio, poi non resiste e spalanca la bocca
       if (m.coperchio && r < 4.6) { m.guardia -= dt; if (m.guardia <= 0) { m.bocca = !m.bocca; m.guardia = m.bocca ? 1.7 : 1.9 + Math.random(); if (m.bocca) { anima(m, 'Bite_InPlace', false, .6); suona('apre', orecchio(p)); } else passeggia(m); } }
       if (!vola) Pi.strada(p, D); LATO.set(-D.z, 0, D.x); const fermo = m.dopo > 0 || m.pausa > 0 || m.bocca, pronto = r < vicino && !m.pausa && !m.bocca; const resta = T.resta && Math.min(T.resta, Pi.limite(p.x, p.z) - .1); /* non indietreggia oltre il muro */ let av = resta && m.eta < 14 ? Math.sign(r - resta) * Math.min(1, Math.abs(r - resta) * 2) : r < vicino * .9 ? 0 : 1; if (fermo) av = 0; if (T.scatti) { const via = (m.eta + m.fase) % 2.7 > 1.75; if (via !== m.scatto) { m.scatto = via; if (via && !fermo && r > vicino + .3) suona('finta', orecchio(p)); } av *= via ? 2.5 : .55; if (m.ora === m.az.Walk) m.ora.timeScale = (via ? 2.4 : .8) * m.vm; } p.addScaledVector(D, av * vel * dt); p.addScaledVector(LATO, Math.sin(m.eta * 1.9 + m.fase) * (T.zigzag || .3) * m.vm * dt * (fermo ? 0 : 1) * Math.min(1, r / 1.6));
@@ -147,7 +157,7 @@ export function passo(dt, { morde, palla, orecchio, rientra, evoca }) {
       else if (m.stato === 'va' && pronto && attacchi < (m.vm < .8 ? 1 : 2)) { const spalle = dietro(p); if (!spalle || quiete <= 0) { attacchi++; m.stato = 'carica'; m.t = 0; m.gonfia = false; m.p0 = p.clone(); m.dura = (capo ? 1 : .75) * (m.vm < 1 ? 1.35 : 1) + (spalle ? .6 : 0); anima(m, 'Bite_InPlace', false, .7); for (const x of m.mats) x.opacity = 1; suona('carica', orecchio(p)); if (spalle) { quiete = 1.8; suona('spalle', orecchio(p)); annuncia('alle-spalle', { m }); } } } }
     // prima si carica (e' il momento di colpirlo), poi salta in faccia
     else if (m.stato === 'carica') { const k = m.t / m.dura; m.in_.scale.setScalar(m.k * (1 + .12 * Math.sin(m.t * 30) * k)); for (const x of m.mats) x.emissive.setRGB(Math.max(m.lampo, .45 * k), m.lampo * .5, m.lampo * .5); if (k >= 1) { m.stato = 'salta'; m.t = 0; m.p0.copy(p); anima(m, 'Bite_Front', true, 1.2); } }
-    else if (m.stato === 'salta') { const k = Math.min(1, m.t / .24); C.copy(m.p0).multiplyScalar(.52 / m.p0.length() * (capo ? 1.8 : 1)); C.y = -.12; p.lerpVectors(m.p0, C, k * k); if (k >= 1) { m.stato = 'torna'; m.t = 0; m.finte = 0; m.p1 = p.clone(); morde(m); } }
+    else if (m.stato === 'salta') { const k = Math.min(1, m.t / .24); C.copy(m.p0).multiplyScalar(.52 / m.p0.length() * (capo ? 1.8 : 1)); C.y = camera.position.y - (T.strega ? .3 : .12); p.lerpVectors(m.p0, C, k * k); if (k >= 1) { m.stato = 'torna'; m.t = 0; m.finte = 0; m.p1 = p.clone(); morde(m); } }
     else if (m.stato === 'torna') { const k = Math.min(1, m.t / .5); C.copy(m.p1).setY(0).normalize().multiplyScalar(Math.max(vicino * .75, Math.min(vicino + .9, Pi.limite(p.x, p.z)))); C.y = alto; p.lerpVectors(m.p1, C, k); p.y += Math.sin(k * Math.PI) * .25; m.in_.scale.setScalar(m.k); if (k >= 1) { m.stato = 'va'; m.t = 0; m.pausa = .8; m.cade = 0; for (const x of m.mats) x.emissive.set(0); if (capo) stordisci(m, 1.7); else passeggia(m); } } // il gigante resta senza fiato
     // il teschio scatta, si ferma a un palmo e ride a bocca aperta: e' li' che va colpito
     else if (m.stato === 'finta') { const k = Math.min(1, m.t / .5), e = 1 - (1 - k) ** 2; C.copy(m.p0).setY(0).normalize().multiplyScalar(1.35); LATO.set(-D.z, 0, D.x); p.lerpVectors(m.p0, C.setY(alto), e); p.addScaledVector(LATO, Math.sin(k * Math.PI) * .55 * m.sorte); if (k >= 1) { m.stato = 'ride'; m.t = 0; m.finte = 1; anima(m, 'Bite_InPlace', false, 1.6); suona('risatina', orecchio(p), .8); } }
@@ -162,12 +172,12 @@ export function passo(dt, { morde, palla, orecchio, rientra, evoca }) {
     else if (m.stato === 'entra') { const k = Math.min(1, m.t / .35); m.in_.scale.setScalar(m.k * Math.max(.001, 1 - k)); if (m.meta.tipo === 'pavimento') p.y = PAV + T.alt / 2 * (1 - k); if (k >= 1) { if (!m.meta.fisso) m.meta.vita = Math.min(m.meta.vita, .4); via(m); rientra?.(m, 'fuga'); continue; } }
     else if (m.stato === 'ruggito') { m.in_.scale.setScalar(m.k * (1 + .1 * Math.sin(m.t * 34) * Math.max(0, 1 - m.t / 1.5))); p.y += (alto - p.y) * Math.min(1, dt * 6); if (!m.evocato && m.t > .7) { m.evocato = true; evoca?.(m); } if (m.t > 1.6) { m.stato = 'va'; m.t = 0; m.cade = 0; m.sparo = Math.min(m.sparo, 1.2); m.in_.scale.setScalar(m.k); passeggia(m); } }
     if (capo && m.atto > 1 && !m.lampo && m.stato !== 'carica') { const f = (m.atto - 1) * (.09 + .05 * Math.sin(m.eta * 6)); for (const x of m.mats) x.emissive.setRGB(f, 0, 0); }
-    m.g.rotation.y = m.stato === 'fugge' && m.t > .7 ? Math.atan2(m.meta.pos.x - p.x, m.meta.pos.z - p.z) : Math.atan2(-p.x, -p.z); m.in_.rotation.x = m.stato === 'terra' ? -.18 - 1.3 * m.giu : p.y < -.6 && m.stato !== 'spia' && m.stato !== 'muore' ? -.18 * (T.tomba ? .4 : 1) : 0;
+    if (T.strega) Strega.posa(m, dt); else m.g.rotation.y = m.stato === 'fugge' && m.t > .7 ? Math.atan2(m.meta.pos.x - p.x, m.meta.pos.z - p.z) : Math.atan2(-p.x, -p.z); if (!T.strega) m.in_.rotation.x = m.stato === 'terra' ? -.18 - 1.3 * m.giu : p.y < -.6 && m.stato !== 'spia' && m.stato !== 'muore' ? -.18 * (T.tomba ? .4 : 1) : 0;
     // punto debole scoperto: anello giallo che pulsa
-    m.aperta = m.stato === 'carica' || m.stato === 'terra' && m.t > .4 || m.stato === 'stordito' || m.stato === 'ride' || m.stato === 'spia' && m.t > .25 || m.stato === 'va' && (m.bocca || m.gonfia); m.punto.visible = m.aperta; if (m.aperta) { locale(m, m.punto.position).addScaledVector(C.set(0, -p.y, r).normalize(), T.alt * .25); /* un po' verso l'occhio, cosi' resta sopra la bocca vista da ogni altezza */ m.punto.scale.setScalar(Math.min(T.alt * (T.tomba ? .36 : .5), r * .3) * (1 + .15 * Math.sin(m.eta * 13))); }
+    m.aperta = m.stato === 'carica' || m.stato === 'terra' && m.t > .4 || m.stato === 'stordito' || m.stato === 'ride' || m.stato === 'spia' && m.t > .25 || m.stato === 'va' && (m.bocca || m.gonfia) || !!T.strega && Strega.scoperta(m); m.punto.visible = m.aperta; if (m.aperta) { locale(m, m.punto.position).addScaledVector(C.set(0, camera.position.y - p.y, r).normalize(), T.alt * (T.strega ? .1 : .25)); /* un po' verso l'occhio, cosi' resta sopra la bocca vista da ogni altezza */ m.punto.scale.setScalar(Math.min(T.anello || T.alt * (T.tomba ? .36 : .5), r * .3) * (1 + .15 * Math.sin(m.eta * 13))); }
     const ic = m.stato === 'stordito' || m.stato === 'terra' ? ICONE.stelle : m.stato === 'ride' ? ICONE.ride : m.bottino ? ICONE.colpi : m.stato === 'carica' ? ICONE.attento : null; m.icona.visible = !!ic; if (ic) { m.icona.material = ic; m.icona.position.set(0, T.alt * (.5 - .22 * m.giu) + .2 + Math.sin(m.eta * 8) * .03, 0); m.icona.scale.setScalar(Math.min(.34 + T.alt * .12, .1 + r * .2)); }
     if (m.coperchio) { alza(m, Math.min(1, dt * 11)); if (m.scossa > 0) { m.scossa = Math.max(0, m.scossa - dt * 5); m.coperchio.material.emissive.setScalar(m.scossa * .5); m.coperchio.rotation.z = Math.sin(m.scossa * 22) * .2 * m.scossa; m.coperchio.position.z -= m.scossa * dt * 1.5; } }
-    const q = Math.max(0, 1 - (p.y - T.alt / 2 - PAV - su_) / 2.6); m.ombra.position.x = p.x; m.ombra.position.z = p.z; m.ombra.position.y = PAV + .005 + su_; m.ombra.scale.setScalar(T.alt * 1.35 * (.5 + .5 * q)); m.ombra.material.opacity = m.stato === 'esce' ? Math.min(1, m.t * .6) * q : m.stato === 'svanito' ? q * m.mats[0].opacity : q;
+    const q = Math.max(0, 1 - (p.y - T.alt / 2 - PAV - su_) / 2.6); m.ombra.position.x = p.x; m.ombra.position.z = p.z; m.ombra.position.y = PAV + .005 + su_; m.ombra.scale.setScalar(T.alt * 1.35 * (.5 + .5 * q)); m.ombra.material.opacity = m.stato === 'dentro' || m.stato === 'cucu' ? 0 : m.stato === 'esce' ? Math.min(1, m.t * .6) * q : m.stato === 'svanito' ? q * m.mats[0].opacity : q;
   }
-  for (let i = palle.length; i--;) { const p = palle[i]; if (!p) continue; const d = p.g.position.length(); if (d < .42) { palla(p); toglipalla(p); continue; } p.g.position.addScaledVector(D.copy(p.g.position).normalize(), -p.vel * dt); p.g.rotation.x += dt * 4; }
+  for (let i = palle.length; i--;) { const p = palle[i]; if (!p) continue; if (p.cosa) { const f = Cose.vola(p, dt, orecchio); if (f) { if (f === 'preso') { Cose.botto(p); palla(p); } toglipalla(p); } continue; } const d = D.subVectors(p.g.position, camera.position).length(); if (d < .42) { palla(p); toglipalla(p); continue; } p.g.position.addScaledVector(D.normalize(), -p.vel * dt); p.g.rotation.x += dt * 4; }
 }

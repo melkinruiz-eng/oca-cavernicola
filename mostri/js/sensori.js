@@ -40,9 +40,9 @@ export async function chiediTelecamera(video) {
   } catch { return false; }
 }
 // tornando da un'altra app l'iPhone puo' aver spento la telecamera
-export async function risveglia(video) { if (!sensori.video) return true; const t = video.srcObject?.getVideoTracks()[0]; if (!t || t.readyState === 'ended') return chiediTelecamera(video); await Promise.race([video.play().catch(() => {}), new Promise(r => setTimeout(r, 1200))]); return t.readyState === 'live'; } // play() a volte non risponde: non si aspetta oltre
+export async function risveglia(video) { if (!sensori.video || sensori.ar) return true; const t = video.srcObject?.getVideoTracks()[0]; if (!t || t.readyState === 'ended') return chiediTelecamera(video); await Promise.race([video.play().catch(() => {}), new Promise(r => setTimeout(r, 1200))]); return t.readyState === 'live'; } // play() a volte non risponde: non si aspetta oltre
 const SU = new THREE.Vector3(0, 1, 0), correzione = new THREE.Quaternion();
-export function leggi(out) { posa(out); return sensori.vero && sensori.giro ? out.premultiply(correzione.setFromAxisAngle(SU, sensori.giro)) : out; } // giro = quanto l'aggancio visivo ha corretto la bussola
+export function leggi(out) { if (sensori.ar) return out.copy(sensori.ar.q); posa(out); return sensori.vero && sensori.giro ? out.premultiply(correzione.setFromAxisAngle(SU, sensori.giro)) : out; } // giro = quanto l'aggancio visivo ha corretto la bussola
 function posa(out) {
   if (!sensori.vero) return out.setFromEuler(eu.set(sensori.pitch, sensori.yaw, 0, 'YXZ'));
   const t = performance.now() - (sensori.video ? RITARDO : 0); let i = storia.length - 1; while (i > 0 && storia[i].t > t) i--;
@@ -57,6 +57,7 @@ export function trascina(el) {
 }
 // quanto e' largo il campo visivo di cio' che si vede davvero, dopo il ritaglio del video a tutto schermo
 export function campo(video, w, h) {
+  if (sensori.ar) return sensori.ar.fov;
   if (!sensori.video || !video.videoWidth) return 62; const V = video.videoWidth, H = video.videoHeight, s = Math.max(w / V, h / H), f = Math.max(V, H) * s / 2 / Math.tan(32.5 * G) * sensori.fuoco;
   return 2 * Math.atan(h / 2 / f) / G;
 }

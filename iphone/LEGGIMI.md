@@ -15,6 +15,10 @@ La scansione automatica funziona solo sugli iPhone Pro (dal 12 Pro in poi). Sugl
 
 Il simulatore non basta: l'app usa la fotocamera.
 
+## I due giochi
+
+Nel menu si sceglie Mostri o Soldati: la stanza segnata vale per tutti e due. I mostri sono lo stesso gioco della cartella `mostri/` (con `lib/`), copiato dentro l'app dal progetto Xcode: chi cambia il gioco del browser cambia anche questo. Il ponte è `mostri/js/casa.js` da una parte e `App/Mostri.swift` dall'altra.
+
 ## Per giocare
 
 - Apri le porte da cui possono entrare e accendi la luce.

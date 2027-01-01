@@ -6,7 +6,14 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		50C1DA71CA5A000000000014 /* mostri in Resources */ = {isa = PBXBuildFile; fileRef = 50C1DA71CA5A000000000012 /* mostri */; };
+		50C1DA71CA5A000000000015 /* lib in Resources */ = {isa = PBXBuildFile; fileRef = 50C1DA71CA5A000000000013 /* lib */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
+		50C1DA71CA5A000000000012 /* mostri */ = {isa = PBXFileReference; lastKnownFileType = folder; name = mostri; path = ../mostri; sourceTree = "<group>"; };
+		50C1DA71CA5A000000000013 /* lib */ = {isa = PBXFileReference; lastKnownFileType = folder; name = lib; path = ../lib; sourceTree = "<group>"; };
 		50C1DA71CA5A000000000001 /* SoldatiInCasa.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SoldatiInCasa.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -33,6 +40,8 @@
 			isa = PBXGroup;
 			children = (
 				50C1DA71CA5A000000000002 /* SoldatiInCasa */,
+				50C1DA71CA5A000000000012 /* mostri */,
+				50C1DA71CA5A000000000013 /* lib */,
 				50C1DA71CA5A000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -109,6 +118,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				50C1DA71CA5A000000000014 /* mostri in Resources */,
+				50C1DA71CA5A000000000015 /* lib in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -172,7 +183,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Soldati in casa";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.action-games";
-				INFOPLIST_KEY_NSCameraUsageDescription = "La fotocamera serve a vedere la tua stanza e a far entrare i soldati dalle porte vere. Le immagini restano nel telefono.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "La fotocamera serve a vedere la tua stanza e a far uscire mostri e soldati da muri e porte veri. Le immagini restano nel telefono.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -202,7 +213,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Soldati in casa";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.action-games";
-				INFOPLIST_KEY_NSCameraUsageDescription = "La fotocamera serve a vedere la tua stanza e a far entrare i soldati dalle porte vere. Le immagini restano nel telefono.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "La fotocamera serve a vedere la tua stanza e a far uscire mostri e soldati da muri e porte veri. Le immagini restano nel telefono.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;

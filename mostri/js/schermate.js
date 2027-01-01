@@ -25,6 +25,7 @@ const VOCI = {
   zombi: ['Gli hanno detto di aprire la mente. Ha esagerato.', 'Colpito al corpo cade e si rialza. Un colpo alla testa e resta giù.'],
   zombina: ['Dorme da tre secoli e i capelli lo dimostrano.', 'Barcolla piano, poi scatta. Sparale mentre barcolla.'],
   cyclops: ['Un occhio solo, ma vede benissimo che cosa c\'è in frigo.', 'Mira all\'occhio. Dopo il morso resta senza fiato: è il momento.'],
+  strega: ['Ha aperto i buchi nei muri solo per far uscire i pipistrelli.', 'Quando alza le braccia colpisci il cuore verde: l\'incantesimo si spezza.'],
   yellowdragon: ['Ha smesso di fumare tre volte.', 'Quando si gonfia, mira alla bocca. Le palle si colpiscono in volo.'],
 };
 const voce = t => VOCI[t] || ['Nessuno sa da dove venga. Nemmeno lui.', 'Colpiscilo finché non smette.'], quale = {}; let studio = null;

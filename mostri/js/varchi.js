@@ -91,7 +91,7 @@ function matOrlo(b, tinta, intonaco) { // come i mostri: dietro il piano del mur
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: false });
   m.onBeforeCompile = s => { Object.assign(s.uniforms, b, { tinta, intonaco, t: U.t, ris: U.ris, buio: U.buio, tor: U.tor }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMondo; varying vec3 vL;').replace('#include <project_vertex>', '#include <project_vertex>\nvMondo=(modelMatrix*vec4(transformed,1.)).xyz; vL=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMondo; varying vec3 vL; uniform vec3 bN,bP,bU,bV,tinta,intonaco; uniform float bC,t; uniform vec4 bF; ${TORCIA} ${ORLO}`)
-      .replace('#include <clipping_planes_fragment>', `{ float q=dot(bN,vMondo); vec3 h=q<bC?vMondo*(bC/q)-bP:vMondo-bP; vec2 p=vec2(dot(h,bU),dot(h,bV)); if(p.y<bF.w) discard; if(q<bC-.004&&length(p)>orlo(atan(p.y,p.x),bF.x,bF.y,t)*1.02) discard; }`)
+      .replace('#include <clipping_planes_fragment>', `{ float q=dot(bN,vMondo), e=dot(bN,cameraPosition); vec3 h=q<bC?cameraPosition+(vMondo-cameraPosition)*((bC-e)/(q-e))-bP:vMondo-bP; vec2 p=vec2(dot(h,bU),dot(h,bV)); if(p.y<bF.w) discard; if(q<bC-.004&&length(p)>orlo(atan(p.y,p.x),bF.x,bF.y,t)*1.02) discard; }`)
       .replace('#include <color_fragment>', 'if(vColor.b>1.5) diffuseColor.rgb=pow(intonaco,vec3(2.2))*vColor.rgb*.36; else diffuseColor.rgb*=vColor.rgb;')
       .replace('#include <opaque_fragment>', `float rr=length(vL.xy)/orlo(atan(vL.y,vL.x),bF.x,bF.y,t); outgoingLight*=1.-torcia(); outgoingLight*=smoothstep(-.16,.0,vL.z)*.75+.25; outgoingLight+=tinta*tinta*(bF.x>2.9?.45:1.)*(exp(-max(0.,rr-.92)*10.)*.4+smoothstep(-.01,-.1,vL.z)*.35);\n#include <opaque_fragment>`); };
   return m;
@@ -124,10 +124,16 @@ function inquadra(q) {
   for (let i = 0; i < 8; i++) { const g = i * .785; punto.set(Math.cos(g) * 1.15, Math.max(FORME[q.tipo].base || -9, Math.sin(g) * 1.15), 0, 1).applyMatrix4(u.scatto.value); if (punto.w < .1) return null; const x = punto.x / punto.w, y = punto.y / punto.w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   return x0 < -1.5 || x1 > 1.5 || y0 < -1.5 || y1 > 1.5 ? null : [x0, x1, y0, y1]; }
 function fotografa(q, video) {
-  const p = q.pz, u = p.uT; u.conFoto.value = 0; p.intonaco.value.copy(crudo(TINTE[q.tipo] || 0xcfc8ba, c)); u.foto.value = p.foto; if (!sensori.video) { ritrai(q); return; } p.intonaco.value.copy(crudo(q.tipo === 'pavimento' || q.tipo === 'porta' || q.tipo === 'tomba' ? 0x9a7450 : 0xcfc8ba, c)).multiply(U.luce.value); if (!video || video.readyState < 2 || !video.videoWidth) return;
+  const p = q.pz, u = p.uT; u.conFoto.value = 0; p.intonaco.value.copy(crudo(TINTE[q.tipo] || 0xcfc8ba, c)); u.foto.value = p.foto; if (!sensori.video) { ritrai(q); return; } if (sensori.ar) { dalVero(q); return; } p.intonaco.value.copy(crudo(q.tipo === 'pavimento' || q.tipo === 'porta' || q.tipo === 'tomba' ? 0x9a7450 : 0xcfc8ba, c)).multiply(U.luce.value); if (!video || video.readyState < 2 || !video.videoWidth) return;
   const f = inquadra(q); if (!f) return; const [x0, x1, y0, y1] = f, w = innerWidth, h = innerHeight, s = Math.max(w / video.videoWidth, h / video.videoHeight), vw = video.videoWidth * s, vh = video.videoHeight * s, kx = 512 / ((x1 - x0) * w), ky = 512 / ((y1 - y0) * h), px = (x0 + 1) / 2 * w, py = (1 - y1) / 2 * h;
   try { const X0 = ((w - vw) / 2 - px) * kx, Y0 = ((h - vh) / 2 - py) * ky; p.g.fillStyle = '#' + p.intonaco.value.getHexString(THREE.LinearSRGBColorSpace); p.g.fillRect(0, 0, 256, 256); p.g.drawImage(video, X0, Y0, vw * kx, vh * ky); p.foto.needsUpdate = true; go.drawImage(video, X0 / 64, Y0 / 64, vw * kx / 64, vh * ky / 64); const d = go.getImageData(1, 1, 2, 2).data; p.intonaco.value.setRGB((d[0] + d[4] + d[8] + d[12]) / 1020, (d[1] + d[5] + d[9] + d[13]) / 1020, (d[2] + d[6] + d[10] + d[14]) / 1020, THREE.LinearSRGBColorSpace); } catch { return; }
   u.ritaglio.value.set((x0 + x1) / 2, (y0 + y1) / 2, 2 / (x1 - x0), 2 / (y1 - y0)); u.conFoto.value = 1;
+}
+// dentro l'app la foto la manda il telefono: arriva un attimo dopo, mentre il muro si sta ancora crepando
+function dalVero(q) {
+  const p = q.pz, u = p.uT; p.intonaco.value.copy(crudo(q.tipo === 'pavimento' || q.tipo === 'porta' || q.tipo === 'tomba' ? 0x9a7450 : 0xcfc8ba, c)).multiply(U.luce.value); const f = inquadra(q); if (!f) return; const [x0, x1, y0, y1] = f;
+  sensori.ar.scatta().then(im => { if (!im || q.pz !== p || !varchi.includes(q)) return; const w = im.width, h = im.height, sx = (x0 + 1) / 2 * w, sy = (1 - y1) / 2 * h, sw = (x1 - x0) / 2 * w, sh = (y1 - y0) / 2 * h; p.g.fillStyle = '#' + p.intonaco.value.getHexString(THREE.LinearSRGBColorSpace); p.g.fillRect(0, 0, 256, 256); const kx = 256 / sw, ky = 256 / sh; p.g.drawImage(im, -sx * kx, -sy * ky, w * kx, h * ky); p.foto.needsUpdate = true;
+    go.drawImage(p.g.canvas, 0, 0, 4, 4); const d = go.getImageData(1, 1, 2, 2).data; p.intonaco.value.setRGB((d[0] + d[4] + d[8] + d[12]) / 1020, (d[1] + d[5] + d[9] + d[13]) / 1020, (d[2] + d[6] + d[10] + d[14]) / 1020, THREE.LinearSRGBColorSpace); u.ritaglio.value.set((x0 + x1) / 2, (y0 + y1) / 2, 2 / (x1 - x0), 2 / (y1 - y0)); u.conFoto.value = 1; }).catch(() => {});
 }
 // senza telecamera la foto si fa alla stanza finta, che sta anche nel livello 1
 function ritrai(q) { const p = q.pz, u = p.uT, R = pittore; if (!R) return; const f = inquadra(q); if (!f) return; const [x0, x1, y0, y1] = f, vis = stanza.visible, a = camera.aspect, W = 1000 * a; p.rt ||= new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType }); stanza.visible = true; camera.setViewOffset(W, 1000, (x0 + 1) / 2 * W, (1 - y1) * 500, (x1 - x0) / 2 * W, (y1 - y0) * 500); camera.layers.set(1); R.setRenderTarget(p.rt); R.clear(); R.render(scena, camera); R.setRenderTarget(null); camera.layers.set(0); camera.clearViewOffset(); stanza.visible = vis;
@@ -140,19 +146,24 @@ export function nuovoVarco(d) { // d = { tipo, pos, nor, rx, ry }
   const q = { ...d, tipo, m, pz: p, eta: 0, vita: 3.7, fisso: false, urto: 0 }; varchi.push(q); aggiorna(q, 0); fotografa(q, filmato); const legno = tipo === 'porta' || tipo === 'pavimento'; if (legno) { const a = p.intonaco.value; p.bordo.material.color.setRGB(a.r, a.g, a.b, THREE.SRGBColorSpace); const l = Math.max(a.r, a.g, a.b, .25); p.bordo.material.color.multiplyScalar(Math.min(2.2, .95 / l)); } else p.bordo.material.color.set(0xffffff); return q;
 }
 export const togliVarco = q => { const i = varchi.indexOf(q); if (i < 0) return; varchi.splice(i, 1); q.m.visible = false; riserva.push(q.pz); };
+// un varco aperto durante la partita che resta li' fino alla fine: si crepa, salta via e non si muove piu'
+export function fissa(d) { const q = d.m ? d : nuovoVarco(d); Object.assign(q, { vita: 1e9, fisso: true, perm: true, svelto: true, nuovo: true, pronto: 0 }); return q; }
+// quelli della strega, quando lei muore, si richiudono
+export function chiudiSuoi() { for (const q of varchi) if (q.suo) { q.perm = q.suo = q.fisso = false; q.vita = .6 + Math.random() * 1.4; } }
+export function togliFissati() { for (const q of varchi.filter(q => q.perm)) togliVarco(q); }
 export const colpetto = (q, k = 1) => { q.urto = k; };
 // tempi: prima CREPA secondi di crepe e colpi da dietro, poi salta tutto
 export const CREPA = 1; const molla = x => x >= 1 ? 1 : 1 + Math.pow(2, -9 * x) * Math.sin((x - .11) * 13) ;
 function aggiorna(q, dt) {
-  const p = q.pz, m = q.m; if (q.eta < 0) { q.eta += dt; q.vita -= dt; m.visible = false; return; } /* annunciato a orecchio: le crepe arrivano dopo */ if (!q.fisso) m.visible = true; if (q.fisso && !q.svelto) { q.svelto = true; q.eta = Math.max(q.eta, CREPA * .5); } const pri = q.eta; q.eta += dt; if (!q.fisso) q.vita -= dt;
+  const p = q.pz, m = q.m; if (q.eta < 0) { q.eta += dt; q.vita -= dt; m.visible = false; q.cela = true; return; } /* annunciato a orecchio: le crepe arrivano dopo */ if (!q.fisso || q.cela) { m.visible = true; q.cela = false; } if (q.fisso && !q.svelto) { q.svelto = true; q.eta = Math.max(q.eta, CREPA * .5); } const pri = q.eta; q.eta += dt; if (!q.fisso) q.vita -= dt;
   const T = q.eta - CREPA, chiude = q.fisso ? 1 : Math.max(0, Math.min(1, q.vita * 2.4)); if (pri < CREPA && T >= 0) { q.urto = 1; annuncia('sfonda', { v: q }); }
   q.urto = Math.max(0, q.urto - dt * 5); if (T < 0) { const c = q.eta * 3.4; if (Math.floor(c) !== Math.floor(pri * 3.4)) { q.urto = 1; annuncia('bussa', { v: q }); } }
   const a = Math.min(1, q.eta * 6) * chiude, k = (T > 0 ? .78 + .22 * molla(T * 2.2) : 0) * chiude * (1 + q.urto * (T > .2 ? .05 : 0)); p.uB.a.value = a; p.uB.crepa.value = T > 0 ? 1.01 + chiude * 0 : q.eta / CREPA; if (T > 0 && chiude < 1) p.uB.crepa.value = Math.max(1.01, 1); p.uB.occhi.value = q.fisso && T > 1.5 && !(q.pronto > 0) ? 1 : 0;
   if (q.tipo === 'tomba') { const su = Math.max(0, Math.min(1, (T + .9) / .75)), e = 1 - (1 - su) ** 2; p.lapide.position.z = -ALTA * (1 - e * chiude); p.lapide.position.x = su < 1 ? Math.sin(q.eta * 70) * .012 : q.urto * Math.sin(q.eta * 60) * .02; p.lapide.visible = e * chiude > .02; }
   p.bordo.visible = T > 0; p.bordo.scale.set(k, k, 1); p.tappo.visible = T < 2.3; p.uT.fase.value = q.eta < CREPA ? q.eta / CREPA : 1 + T; p.uT.urto.value = q.urto; p.uR.forza.value = T > 0 ? chiude * (q.fisso ? .32 : .4) + Math.max(0, .7 - T) * .8 : 0; p.raggi.visible = T > 0 && U.buio.value < 2;
-  const D = m.position.length(); p.buca.renderOrder = -5 - D * .02; p.sc.value.set(m.scale.x, m.scale.y); p.raggi.scale.set(1, 1, .55 * m.scale.x / .62 * (.95 + .05 * Math.sin(U.t.value * 2)));
+  const D = X.subVectors(camera.position, m.position).length(), davanti = X.dot(q.nor) > 0; p.buca.visible = davanti; if (!davanti) p.bordo.visible = p.raggi.visible = p.tappo.visible = false; /* da dietro il muro non si vede */ p.buca.renderOrder = -5 - D * .02; p.sc.value.set(m.scale.x, m.scale.y); p.raggi.scale.set(1, 1, .55 * m.scale.x / .62 * (.95 + .05 * Math.sin(U.t.value * 2)));
   const b = p.b; X.set(1, 0, 0).applyQuaternion(m.quaternion); Y.set(0, 1, 0).applyQuaternion(m.quaternion); b.bN.value.copy(q.nor); b.bP.value.copy(m.position); b.bC.value = q.nor.dot(m.position); b.bU.value.copy(X).divideScalar(m.scale.x); b.bV.value.copy(Y).divideScalar(m.scale.y); p.bF.value.z = a; p.uT.giu.value.set(X.dot(GIU), Y.dot(GIU), q.nor.dot(GIU));
 }
 export function passoVarchi(dt) { for (let i = varchi.length; i--;) { const q = varchi[i]; aggiorna(q, dt); if (q.vita <= 0) togliVarco(q); } }
 // prepara la riserva e un varco di ogni genere, perche' gli shader si compilino prima di giocare
-export function scaldaVarchi() { while (riserva.length < 7) riserva.push(fabbrica()); }
+export function scaldaVarchi() { while (riserva.length < 12) riserva.push(fabbrica()); }

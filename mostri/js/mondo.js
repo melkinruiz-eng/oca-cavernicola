@@ -1,7 +1,7 @@
 // La casa vista dal telefono: dove cade lo sguardo, le ombre a terra, e lo scorrere di tutto quando si cammina.
 // Il disegno vero sta nei moduli vicini (scena, stanza, varchi, particelle): da qui passano tutti gli altri.
 import * as THREE from 'three';
-import { PAV, SOF, MURO, scena, U, lampo, cielo, tela } from './scena.js';
+import { PAV, SOF, MURO, scena, camera, U, lampo, cielo, tela } from './scena.js';
 import { stanza } from './stanza.js';
 import { varchi, passoVarchi } from './varchi.js';
 import * as Pi from './pianta.js';
@@ -26,6 +26,7 @@ export function puntoDaMira(dir) {
 export const segno = new THREE.Mesh(new THREE.RingGeometry(.1, .14, 32), new THREE.MeshBasicMaterial({ color: 0xb6f000, transparent: true, opacity: .95, side: THREE.DoubleSide, depthTest: false })); segno.visible = false; segno.renderOrder = 5; scena.add(segno);
 export function mettiSegno(d) { const a = d.t || d.pos; segno.position.copy(a); segno.quaternion.setFromUnitVectors(v.set(0, 0, 1), d.tipo === 'porta' ? Y : d.nor); segno.scale.setScalar(Math.max(.5, a.length() * .35)); }
 export function varcoACaso(ang, tipo) {
+  if (Pi.fissa()) { const q = Pi.posto(tipo, varchi, { ang }); if (q) return q; }
   const qui = Pi.punto(ang, tipo); if (qui) return qui; // la stanza e' mappata: muri veri e pavimento libero
   const x = Math.sin(ang), z = -Math.cos(ang), n = new THREE.Vector3(-x, 0, -z), r = 2.6 + Math.random() * 1.2;
   if (tipo === 'pavimento') return { tipo, pos: new THREE.Vector3(x * r, PAV, z * r), nor: new THREE.Vector3(0, 1, 0), rx: .62, ry: .62 };
@@ -34,8 +35,8 @@ export function varcoACaso(ang, tipo) {
   return { tipo: 'muro', pos: new THREE.Vector3(x * (r + .8), -.35 + Math.random() * .7, z * (r + .8)), nor: n, rx: .66, ry: .66 };
 }
 // un colpo a vuoto: buco, polvere del colore del muro, due scintille
-export function crepa(dir) { let t, n; const h = Math.hypot(dir.x, dir.z), tm = MURO / Math.max(.001, h), ty = dir.y < 0 ? PAV / dir.y : SOF / Math.max(.001, dir.y); if (ty < tm) { t = ty; n = v.set(0, dir.y < 0 ? 1 : -1, 0); } else { t = tm; n = v.set(-dir.x / h, 0, -dir.z / h); } const vero = Pi.raggio(dir); if (vero) { t = vero.t; n = v.copy(vero.n); }
-  const p = dir.clone().multiplyScalar(t); macchia(4 + (Math.random() * 2 | 0), p, n, .2 + Math.random() * .12, 0x14100c, 7, { da: .8, cresce: .05, o: .9 }); schizza(p, 0xb8ad9c, 5, 1.1, .014); w.copy(n).multiplyScalar(.35); luci.metti(FUMO, p, w, .08, .36, .7, 0xcfc4b0, { somma: 0, o: .45, freno: 1.5 }); luci.metti(LUCE, p, null, .3, .05, .14, 0xffd27a); for (let i = 0; i < 4; i++) { w.copy(n).multiplyScalar(1.4 + Math.random()); w.x += Math.random() * 2 - 1; w.y += Math.random() * 2 - .6; w.z += Math.random() * 2 - 1; luci.metti(SCINTILLA, p, w, .035, .012, .35, 0xffc861, { g: 5, k: 2.5 }); } return p; }
+export function crepa(dir) { let t, n; const h = Math.hypot(dir.x, dir.z), tm = MURO / Math.max(.001, h), ty = dir.y < 0 ? (PAV - camera.position.y) / dir.y : (SOF - camera.position.y) / Math.max(.001, dir.y); if (ty < tm) { t = ty; n = v.set(0, dir.y < 0 ? 1 : -1, 0); } else { t = tm; n = v.set(-dir.x / h, 0, -dir.z / h); } const vero = Pi.raggio(dir); if (vero) { t = vero.t; n = v.copy(vero.n); }
+  const p = dir.clone().multiplyScalar(t).add(camera.position); macchia(4 + (Math.random() * 2 | 0), p, n, .2 + Math.random() * .12, 0x14100c, 7, { da: .8, cresce: .05, o: .9 }); schizza(p, 0xb8ad9c, 5, 1.1, .014); w.copy(n).multiplyScalar(.35); luci.metti(FUMO, p, w, .08, .36, .7, 0xcfc4b0, { somma: 0, o: .45, freno: 1.5 }); luci.metti(LUCE, p, null, .3, .05, .14, 0xffd27a); for (let i = 0; i < 4; i++) { w.copy(n).multiplyScalar(1.4 + Math.random()); w.x += Math.random() * 2 - 1; w.y += Math.random() * 2 - .6; w.z += Math.random() * 2 - 1; luci.metti(SCINTILLA, p, w, .035, .012, .35, 0xffc861, { g: 5, k: 2.5 }); } return p; }
 // chi gioca sta sempre al centro: quando cammina e' tutta la casa a scorrere dalla parte opposta
 export function sposta(x, z) { for (const q of varchi) { q.pos.x -= x; q.pos.z -= z; if (q.t) { q.t.x -= x; q.t.z -= z; } q.m.position.x -= x; q.m.position.z -= z; } spostaParticelle(x, z); stanza.position.x -= x; stanza.position.z -= z; }
 export function passo(dt) { U.t.value += dt; lampo.intensity = Math.max(0, lampo.intensity - dt * 90); U.luce.value.copy(cielo.color).multiplyScalar(Math.min(1.1, .25 + cielo.intensity / 2.1 * .75)); passoVarchi(dt); passoParticelle(dt); }

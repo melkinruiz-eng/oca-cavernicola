@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import { U, TORCIA, crudo } from './scena.js';
 import { ORLO } from './varchi.js';
+import { LUCI } from './strega.js';
 // dove stanno gli occhi nelle immagini 256x256 dei modelli: x, y, raggio dell'iride, colore
 const OCCHI = {
+  strega: LUCI,
   greendemon: [[208, 222, 13, '#ffb400']], ghost: [[84, 56, 15, '#5fe0ff']], bat: [[187, 231, 13, '#ff5a1f']], crab: [[137, 62, 12, '#ffe14a']], skull: [[165, 42, 15, '#39e6ff', 1], [128, 138, 15, '#39e6ff', 1]],
   alien: [[158, 65, 13, '#a8ff2a']], cthulhu: [[183, 75, 12, '#ff7a1a']], demon: [[200, 222, 14, '#ffd21f']], cyclops: [[205, 165, 19, '#2fd0ff']], yellowdragon: [[69, 36, 11, '#ff3b2a']],
   zombi: [[192, 192, 38, '#ffd21f']], zombina: [[192, 192, 38, '#b6ff3a']],
@@ -31,7 +33,7 @@ export function materialeMostro(tipo, map, T) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMondo;').replace('#include <project_vertex>', '#include <project_vertex>\nvMondo=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vMondo; uniform vec3 bN,bP,bU,bV,tinta,contorno,luceStanza; uniform float bC,t; uniform vec4 bF; ${TORCIA} ${ORLO}`)
-      .replace('#include <clipping_planes_fragment>', `float fondo=0.; { float q=dot(bN,vMondo); if(q<bC){ vec3 h=vMondo*(bC/q)-bP; vec2 p=vec2(dot(h,bU),dot(h,bV)); if(length(p)>orlo(atan(p.y,p.x),bF.x,bF.y,t)*bF.z||p.y<bF.w) discard; fondo=bC-q; } }`)
+      .replace('#include <clipping_planes_fragment>', `float fondo=0.; { float q=dot(bN,vMondo), e=dot(bN,cameraPosition); if(q<bC){ vec3 h=cameraPosition+(vMondo-cameraPosition)*((bC-e)/(q-e))-bP; vec2 p=vec2(dot(h,bU),dot(h,bV)); if(length(p)>orlo(atan(p.y,p.x),bF.x,bF.y,t)*bF.z||p.y<bF.w) discard; fondo=bC-q; } }`)
       .replace('#include <map_fragment>', 'vec4 tex=texture2D(map,vMapUv); diffuseColor.rgb*=tex.rgb; float acceso=tex.a;')
       .replace('#include <opaque_fragment>', `
       vec3 vista=normalize(vViewPosition); float dv=max(0.,dot(normal,vista)); vec3 su=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); float alto=dot(normal,su)*.5+.5;

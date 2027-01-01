@@ -1,7 +1,7 @@
 // La regia: chi arriva, da dove, con quale ritmo e con quale annuncio. Tutto lo stato sta dentro la partita P.
 import * as M from './mostri.js';
 import * as W from './mondo.js';
-import { CREPA, varchi as aperti } from './varchi.js';
+import { CREPA, varchi as aperti, fissa } from './varchi.js';
 import * as Pi from './pianta.js';
 import { suona } from './suoni.js';
 import { annuncia, tempo } from './eventi.js';
@@ -13,7 +13,7 @@ export function prepara(P) {
   const n = P.ondata, sacco = [], quanti = n === 1 ? 6 : Math.min(28, 5 + n * 2); for (const [k, da, q] of ENTRA) if (n >= da) for (let i = 0; i < q; i++) sacco.push(k);
   P.coda = []; for (let i = 0; i < quanti; i++) P.coda.push(caso(sacco));
   const nuovo = ENTRA.filter(e => e[1] === n).map(e => e[0]); if (n === 1) P.coda[0] = 'greendemon', P.coda[1] = 'ghost'; else if (nuovo.length) { P.coda[0] = nuovo[0]; P.coda[3] = nuovo[1] || nuovo[0]; } // chi debutta entra per primo e da solo
-  const capo = n % 5 === 0 ? n % 10 === 0 ? 'yellowdragon' : 'cyclops' : ''; if (capo) { P.coda.length = Math.round(P.coda.length * (n < 10 ? .5 : .6)); P.coda.splice(3, 0, capo); }
+  const capo = n % 5 === 0 ? ['cyclops', 'strega', 'yellowdragon'][(n / 5 - 1) % 3] : ''; if (capo) { P.coda.length = Math.round(P.coda.length * (n < 10 ? .5 : .6)); P.coda.splice(3, 0, capo); }
   avvia(P, P.coda); return capo;
 }
 // tutto pronto per una nuova ondata o fase. pool = chi puo' arrivare
@@ -28,7 +28,16 @@ function scegliTomba(ang) {
   if (libere.length && (tombe.length > 2 - (Pi.taglia() < 0) || Math.random() < .65)) { libere.sort((a, b) => Math.abs(giro(angolo(a.pos) - ang)) - Math.abs(giro(angolo(b.pos) - ang))); if (tombe.length > 2 - (Pi.taglia() < 0) || Math.abs(giro(angolo(libere[0].pos) - ang)) < 1.5) return libere[0]; }
   let d; for (let i = 0; i < 14; i++) { d = W.varcoACaso(ang + (i % 2 ? 1 : -1) * i * .22, 'tomba'); if (aperti.every(v => Math.hypot(v.pos.x - d.pos.x, v.pos.z - d.pos.z) > 1.7 || v.tipo === 'soffitto' || !v.m.visible && v.eta >= 0)) break; } return W.nuovoVarco(d);
 }
+// stanza chiusa: si esce solo dai varchi che ci sono gia', e quelli nuovi (una tomba, la buca di un gigante) restano li' per tutta la partita
+function scegliFisso(T, ang, varchi, lontanoDa, imposto) {
+  if (imposto?.m && (!T.tomba || imposto.tipo === 'tomba')) return imposto; const meno = (L, f) => L.reduce((b, v) => { const x = f(v); return !b || x < b.x ? { v, x } : b; }, null)?.v, fila = v => (v.occupato ? 3 : 0) + (v.pronto || 0) + P_(v), P_ = v => M.vivi.some(m => m.varco === v && m.stato === 'esce') ? 2 : 0;
+  if (T.tomba) { const t = aperti.filter(v => v.tipo === 'tomba' && v.fisso && v.m.visible), q = t.length < 2 && (t.every(v => fila(v) > 1) || Math.random() < .4) && Pi.posto('tomba', aperti, { ang }); return q ? fissa(q) : meno(t, v => fila(v) + Math.random()) || fissa(W.varcoACaso(ang, 'tomba')); }
+  if (T.capo && !T.strega) { const g = aperti.find(v => v.gigante), q = !g && Pi.posto('pavimento', aperti, { ang, lontano: 1.9 }); if (g) return g; if (q) { const v = fissa(q); v.gigante = true; v.m.scale.multiplyScalar(1.7); return v; } }
+  const L = varchi.length ? varchi : aperti.filter(v => v.fisso && v.tipo !== 'tomba' && !v.gigante); for (const v of L) v.m.visible = true;
+  return meno(L, v => fila(v) + Math.abs(giro(angolo(v.pos) - ang)) + Math.random() * .9 + (Math.hypot(v.pos.x, v.pos.z) < 1.1 ? 3 : 0) + (lontanoDa && v.pos.distanceTo(lontanoDa) < .8 ? 2 : 0)) || fissa(W.varcoACaso(ang, 'muro'));
+}
 function scegliVarco(T, ang, varchi, n, lontanoDa, imposto) {
+  if (Pi.fissa()) return scegliFisso(T, ang, varchi, lontanoDa, imposto);
   if (T.tomba && imposto?.tipo !== 'tomba') return scegliTomba(ang);
   if (imposto?.m) return imposto; if (imposto) { const v = W.nuovoVarco(imposto); if (T.capo) v.m.scale.multiplyScalar(1.7); return v; } // lo decide la missione
   if (!T.capo && Math.random() < .35) { const q = Pi.daMobile(ang, aperti); if (q) return W.nuovoVarco(q); } // dietro il divano, dentro l'armadio
@@ -44,22 +53,24 @@ function chiama(P, K, extra) {
   if (extra) ang = extra.ang; else if (spia_) ang = n === 1 ? yaw + (giro(angolo(spia_.pos) - yaw) > 0 ? -1 : 1) * (.25 + Math.random() * .4) : angolo(spia_.pos) + (Math.random() < .5 ? -1 : 1) * (1 + Math.random() * 1.4);
   else { if (P.lato == null) P.lato = n === 1 ? yaw + (primo ? (Math.random() - .5) * .3 : (Math.random() - .5) * 1.7) : yaw + (Math.random() * 2 - 1) * (n === 2 ? 1.6 : Math.PI); // di fronte all'inizio, poi da qualunque parte
     ang = P.lato + (Math.random() - .5) * .7; if (picco && P.resta % 2 && n > 1) ang = P.lato + (n === 2 ? Math.sign(giro(yaw - P.lato) || 1) * 1.7 : Math.PI + (Math.random() - .5) * .6); }
-  const v = scegliVarco(T, ang, K.varchi, n, spia_?.pos, K.dove(T)), spalle = Math.abs(giro(angolo(v.pos) - yaw)) > 1.05, prima = T.capo ? 1.6 : spalle ? 1.6 : 1; let t = prima; if (spalle) for (const a of P.arrivi) if (a.spalle && Math.abs(a.t - t) < 1) t = a.t + 1;
+  const v = extra?.v || scegliVarco(T, ang, K.varchi, n, spia_?.pos, K.dove(T)), spalle = Math.abs(giro(angolo(v.pos) - yaw)) > 1.05, prima = extra?.fra ?? (T.capo ? 1.6 : spalle ? 1.6 : 1); let t = prima; if (v.occupato) t = Math.max(t, ...P.arrivi.filter(a => a.v === v).map(a => a.t + .8)); if (spalle && !extra?.v) for (const a of P.arrivi) if (a.spalle && Math.abs(a.t - t) < 1) t = a.t + 1;
   const spia = !extra && !spia_ && !T.capo && (primo && n === 1 || P.spie < 1 + n / 2 && Math.random() < .3) ? n === 1 ? 2.6 : 1.9 : 0; if (spia) P.spie++;
-  v.occupato = true; if (!v.fisso) { if (v.tipo === 'tomba' && v.eta > CREPA) v.vita = Math.max(v.vita, 5 + t); else { v.eta = CREPA - t; v.vita = (v.tipo === 'tomba' ? 8 : 3) + t; } } P.arrivi.push({ tipo, v, t, spalle, spia, vita: extra ? 0 : spia_?.vita || 0, extra: !!extra, piccolo: !!extra?.piccolo, polvere: 0 });
-  const p = K.orecchio(v.pos), voce = Math.min(1.5, .95 / T.alt); if (T.capo) suona('ruggito', p); else if (spia_ && !extra) suona('passetti', K.orecchio(spia_.pos), p); else if (v.tipo === 'tomba') suona('lapide', p); else if (Math.random() < .25 && n > 1) suona('risatina', p, voce); else suona(v.tipo === 'muro' || v.tipo === 'porta' ? 'bussa' : 'passetti', p);
+  v.occupato = true; if (v.nuovo) { v.nuovo = false; v.eta = CREPA - t; } else if (!v.fisso) { if (v.tipo === 'tomba' && v.eta > CREPA) v.vita = Math.max(v.vita, 5 + t); else { v.eta = CREPA - t; v.vita = (v.tipo === 'tomba' ? 8 : 3) + t; } } P.arrivi.push({ tipo, v, t, spalle, spia, vita: extra ? 0 : spia_?.vita || 0, extra: !!extra, piccolo: !!extra?.piccolo, polvere: 0 });
+  const p = K.orecchio(v.pos), voce = Math.min(1.5, .95 / T.alt); if (T.capo) suona('ruggito', p); else if (spia_ && !extra) suona('passetti', K.orecchio(spia_.pos), p); else if (extra?.v) suona('verso', p, 'stridulo'); else if (v.tipo === 'tomba') suona('lapide', p); else if (Math.random() < .25 && n > 1) suona('risatina', p, voce); else suona(v.tipo === 'muro' || v.tipo === 'porta' ? 'bussa' : 'passetti', p);
   if (v.mobile && !P.visti.has(v.mobile.tipo) && K.avviso(v.mobile.K.detto, '', 1.3, true)) P.visti.add(v.mobile.tipo);
   annuncia('annuncio', { v, tipo, spalle, fra: t }); if (!extra) P.dopoSpia = null;
 }
 function nato(P, K, a) {
-  const { v, tipo, spia } = a; v.occupato = false; if (!a.extra) { const i = P.coda.indexOf(tipo); if (i < 0) { if (!v.fisso) v.vita = Math.min(v.vita, .3); return; } P.coda.splice(i, 1); } P.nati++; const n = P.ondata, T = M.TIPI[tipo];
-  const m = M.nasce(tipo, v, (a.extra ? 1 : 1 + Math.max(0, n - 4) * .09) * (P.duri || 1), { spia, piccolo: a.piccolo, vita: a.vita, vm: T.capo ? 1 : P.svelti, dm: P.grinta, divide: n > 1 }); if (a.vita) m.max = Math.max(m.max, a.vita);
+  const { v, tipo, spia } = a; v.occupato = P.arrivi.some(x => x.v === v); if (!a.extra) { const i = P.coda.indexOf(tipo); if (i < 0) { if (!v.fisso) v.vita = Math.min(v.vita, .3); return; } P.coda.splice(i, 1); } P.nati++; const n = P.ondata, T = M.TIPI[tipo];
+  const m = M.nasce(tipo, v, (a.extra ? 1 : 1 + Math.max(0, n - 4) * .09) * (P.duri || 1), { spia, piccolo: a.piccolo, vita: a.vita, vm: T.capo ? 1 : P.svelti, dm: P.grinta, divide: n > 1 }); if (a.vita) m.max = Math.max(m.max, a.vita); P.mis?.nato?.(P, m);
   suona('varco', K.orecchio(v.pos)); annuncia('varco', { v }); annuncia('nasce', { m });
   if (spia && !P.visti.has('spia')) { if (K.avviso('Ti spia!', 'Colpiscilo prima che si nasconda', 2.2, true)) P.visti.add('spia'); } else if (T.dritto && !a.piccolo && !P.visti.has(tipo) && (n > 1 || tipo !== 'greendemon')) { if (K.avviso(T.nome + (T.capo ? '!' : ''), T.dritto, 2.4, !T.capo)) P.visti.add(tipo); } else if (T.capo) K.avviso(T.nome + '!', '', 1.6);
 }
 export function rientra(P, m, perche) { // e' tornato nel varco: ricompare da un'altra parte
   const i = P.arrivi.filter(a => !a.extra).length; P.coda.splice(i, 0, m.tipo); P.dopoSpia = { pos: m.pos.clone(), vita: m.vita }; if (P.resta <= 0) P.resta = 1; else P.resta++; P.attesa = Math.min(Math.max(P.attesa, .3), .5); annuncia('rientrato', { m, perche });
 }
+// un pipistrello della strega, da un buco preciso
+export function pipistrello(P, K, v, fra = .35) { chiama(P, K, { tipo: 'bat', v, fra, ang: angolo(v.pos) }); }
 export function evoca(P, K, m) { const a = angolo(m.pos), t = m.tipo === 'cyclops' ? 'greendemon' : 'bat'; for (const l of [-1, 1]) chiama(P, K, { tipo: t, piccolo: t === 'greendemon', ang: a + l * (.7 + .5 * m.atto) }); }
 // un passo della regia. Vero quando l'ondata e' finita. K = { dir, varchi, orecchio, avviso }
 export function passo(P, dt, K) {

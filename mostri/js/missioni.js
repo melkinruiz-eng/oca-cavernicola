@@ -10,6 +10,7 @@ import { annuncia, su, tempo } from './eventi.js';
 import { suona } from './suoni.js';
 import { dati } from './progressi.js';
 import { U } from './scena.js';
+import { varchi as tutti, fissa, chiudiSuoi } from './varchi.js';
 const caso = a => a[Math.floor(Math.random() * a.length)], minuti = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const v1 = new THREE.Vector3(), casa = new THREE.Vector3(); let C = null; // C = quello che serve da main.js
 export const bersagli = [], segnali = []; // bersagli: { pos, r, botta(danno) } · segnali: { pos, colore } da mostrare su radar e frecce
@@ -114,6 +115,23 @@ M3.zombi = { ...M3.varchi, tombe: true, nome: 'Zombie in salotto', breve: 'Dal p
   fase(P, f) { for (const v of C.varchi()) v.m.visible = false; attese = [[26, 26], [34, 34, 34], [42, 42, 42, 110]][f].map((vita, i) => ({ vita, madre: f === 2 && i === 3 })); fatti = 0; inTutto = attese.length; P.coda = ['zombi', 'zombina']; },
   testo(P) { const p = porte[0]; return [porte.some(x => x.madre) ? 'Chiudi la tomba grande' : `Chiudi le tombe: ${fatti} di ${inTutto}`, (fatti + (p ? 1 - Math.max(0, p.vita) / p.max : 0)) / inTutto]; },
   quanteStelle: P => 1 + (P.vita >= P.max * .75) + (P.gioco < 150), mancava: () => inTutto - fatti === 1 ? 'Mancava una sola tomba!' : `Mancavano ${inTutto - fatti} tombe.`, vittoria: 'Riposino in pace!', consiglio: 'Colpisci gli zombie alla testa: così non si rialzano.' };
+// la Strega Madre: tre scontri. Nei primi due, quando sta per cadere, scappa nei muri e torna piu' cattiva
+const lei = () => M.vivi.find(m => m.T.strega && m.stato !== 'muore');
+M3.strega = { nome: 'La Strega Madre', breve: 'Vive nei muri, apre i varchi che vuole e chiama i pipistrelli da ogni buco. Tre scontri per farla fuori.', liv: [4, 6, 7], ritmo: [9, 9, 9], stelle: ['Sconfiggi la Strega Madre', 'Finisci con metà vita', 'Finisci in meno di 3 minuti e mezzo'],
+  sacchi: [['strega', 'bat', 'bat'], ['strega', 'bat', 'bat'], ['strega', 'bat', 'bat']], titoli: [['Si sente ridere nei muri…', 'Quando alza le braccia, colpisci il cuore verde'], ['È tornata!', 'Apre nuovi varchi: occhio alle spalle'], ['Adesso è furiosa', 'L\'ultimo scontro']],
+  fase(P) { P.coda = ['strega']; P.fuggita = false; if (!Pi.fissa()) for (let i = tutti.filter(v => v.fisso && v.m.visible && v.tipo !== 'tomba').length; i < 4; i++) { const d = W.varcoACaso(sguardo() + [.35, -1.5, 1.7, 3.1][i], ['muro', 'muro', 'soffitto', 'muro'][i]); fissa(d).nuovo = false; } },
+  // qui la vita e' una sola per i tre scontri
+  nato(P, m) { if (!m.T.strega) return; m.aFasi = true; m.atto = P.fase; m.vita = m.max * (4 - P.fase) / 3; if (P.fase === 3) m.aFasi = false; },
+  passo(P, dt) { const m = lei(); P.leiVita = m ? m.vita / m.max : P.fuggita ? (3 - P.fase) / 3 : P.leiVita ?? 1; },
+  testo(P) { const m = lei(), t = P.fuggita || P.chiusa ? 'È scappata nei muri' : !m ? 'Sta arrivando…' : m.stato === 'canta' ? 'Colpisci il cuore verde!' : m.stato === 'dentro' ? 'È nei muri: ascolta da dove ride' : m.stato === 'cucu' ? 'Gioca a nascondino: cercala!' : m.stato === 'stordito' ? 'È stordita: spara!' : 'Sconfiggi la Strega Madre'; return [t, 1 - (P.leiVita ?? 1)]; },
+  quanteStelle: P => 1 + (P.vita >= P.max / 2) + (P.gioco < 210), mancava: P => `Le restava il ${Math.max(1, Math.round((P.leiVita ?? 1) * 100))}% della vita.`, vittoria: 'La strega è spacciata!', consiglio: 'Mentre fa l\'incantesimo sta ferma: tutti i colpi sul cuore verde, e i pipistrelli dopo.' };
+su('strega-scappa', () => { const P = C.P(); if (P?.mis !== M3.strega) return; P.fuggita = true; C.avviso('È scappata nei muri!', 'Tornerà più cattiva', 2.2); C.punti(500); chiudiFase(P); });
+su('strega-spezza', () => { C.avviso('Incantesimo spezzato!', 'È stordita: spara!', 1.4); C.punti(200); });
+su('strega-scoppio', () => { C.avviso('Le è scoppiato in mano!', 'È stordita: spara!', 1.5); C.punti(300); });
+su('schivato', () => { if (C.P()) { C.punti(40); C.avviso('Schivato!', '', .7, true); } });
+su('strega-canta', ({ m }) => { const P = C.P(); if (P && !P.visti?.has('canta') && C.avviso('Chiama i pipistrelli!', 'Colpisci il cuore verde', 1.6, true)) P.visti.add('canta'); });
+su('strega-apre', () => { const P = C.P(); if (P && !P.visti?.has('apre') && C.avviso('Ha aperto un varco!', 'Resta lì fino alla fine', 1.5, true)) P.visti.add('apre'); });
+su('morto', ({ m }) => { if (!m.T.strega) return; const P = C.P(); chiudiSuoi(); if (P?.mis === M3.strega) { P.leiVita = 0; chiudiFase(P); } else for (const q of [...M.vivi]) if (q.tipo === 'bat' && q.stato !== 'muore') M.colpisci(q, 1e9, v1.set(0, 0, 0), .1); });
 export const MISSIONI = { ...M3, infinita: { nome: 'Senza fine', breve: 'Ondate sempre più grosse, un gigante ogni cinque. Fin dove arrivi?', stelle: ['Supera l\'ondata 4', 'Supera l\'ondata 7', 'Supera l\'ondata 10'], consiglio: 'Il fucile a pompa si prende dall\'ondata 2: colpisce tutto il gruppo insieme.' } };
 export const SOGLIE = [4, 7, 10], stelleInfinita = superate => SOGLIE.filter(s => superate >= s).length;
 export const FASI = 3;

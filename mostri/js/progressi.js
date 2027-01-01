@@ -15,8 +15,8 @@ addEventListener('pagehide', salva); document.addEventListener('visibilitychange
 export const primaVolta = () => !dati.partite && !dati.punti;
 
 // --- missioni: si aprono in ordine. Chi perde tre volte la stessa va avanti lo stesso
-export const ORDINE = ['varchi', 'tesoro', 'buio', 'infinita', 'zombi']; // la notte degli zombie e' aperta a tutti da subito
-export const aperta = id => { const i = ORDINE.indexOf(id); if (i <= 0 || id === 'zombi' || dati.stelle[id]) return true; if (id === 'infinita' && dati.punti) return true; const p = ORDINE[i - 1]; return aperta(p) && (dati.stelle[p] > 0 || dati.perse[p] >= 3); };
+export const ORDINE = ['varchi', 'tesoro', 'buio', 'infinita', 'zombi', 'strega']; // la notte degli zombie e la strega sono aperte a tutti da subito
+export const aperta = id => { const i = ORDINE.indexOf(id); if (i <= 0 || id === 'zombi' || id === 'strega' || dati.stelle[id]) return true; if (id === 'infinita' && dati.punti) return true; const p = ORDINE[i - 1]; return aperta(p) && (dati.stelle[p] > 0 || dati.perse[p] >= 3); };
 export const consigliata = () => ORDINE.find(id => aperta(id) && !dati.stelle[id]) || ORDINE.find(id => (dati.stelle[id] || 0) < 3) || 'infinita';
 export const stelleTotali = () => ORDINE.reduce((s, id) => s + (dati.stelle[id] || 0), 0);
 
@@ -38,10 +38,11 @@ export const siPuoComprare = () => Object.keys(OFFICINA).some(k => costo(k) <= d
 export const equipaggia = P => { for (const k in OFFICINA) { const l = livello(k); if (l) OFFICINA[k].fa(P, l); } };
 
 // --- monete e album durante la partita
-const VALE = { mostro: 1, capo: 15, scoperta: 10, varco: 4, fase: 8, vittoria: 30, stella: 25, sfida: 40, benvenuto: 60 };
+// poche: l'officina si riempie piano, e il grosso sta nel forziere di fine missione. Un mostro su cinque lascia una moneta
+const VALE = { ogni: 5, capo: 3, scoperta: 2, varco: 0, fase: 1, stella: 5, benvenuto: 15 };
 export const guadagna = (P, n) => { dati.monete += n; P.monete += n; };
 su('inizio', ({ P }) => { P.monete = 0; P.scoperti = []; });
-su('morto', ({ m, P }) => { guadagna(P, m.T.capo ? VALE.capo : VALE.mostro); if (!dati.album[m.tipo]) { P.scoperti.push(m.tipo); guadagna(P, VALE.scoperta); } dati.album[m.tipo] = (dati.album[m.tipo] || 0) + 1; });
+su('morto', ({ m, P }) => { P.contati = (P.contati || 0) + 1; guadagna(P, m.T.capo ? VALE.capo : P.contati % VALE.ogni ? 0 : 1); if (!dati.album[m.tipo]) { P.scoperti.push(m.tipo); guadagna(P, VALE.scoperta); } dati.album[m.tipo] = (dati.album[m.tipo] || 0) + 1; });
 su('varco-chiuso', ({ P }) => guadagna(P, VALE.varco));
 su('ondata-finita', ({ P }) => { guadagna(P, VALE.fase); if (P.sfida?.vale) segnaSfida(P); salva(); });
 
@@ -55,13 +56,19 @@ const segnaSfida = P => { if (dati.sfida?.data === P.sfida.data) { dati.sfida.pu
 // chiude i conti e dice che cosa raccontare nella schermata finale
 export function chiudi(P, { id, vinta, stelle }) {
   const novita = [], chiuse = ORDINE.filter(k => !aperta(k)), primaRec = dati.punti;
-  if (id === 'sfida') { if (P.sfida.vale) { segnaSfida(P); guadagna(P, VALE.sfida); } }
+  if (id === 'sfida') { if (P.sfida.vale) { segnaSfida(P); P.forziere = true; } }
   else {
     const prima = dati.stelle[id] || 0; if (stelle > prima) { dati.stelle[id] = stelle; guadagna(P, (stelle - prima) * VALE.stella); }
-    if (vinta) guadagna(P, prima > 2 ? 10 : VALE.vittoria); else if (!prima) dati.perse[id] = (dati.perse[id] || 0) + 1;
+    if (vinta || id === 'infinita' && P.superate > 2) P.forziere = true; if (!vinta && !prima) dati.perse[id] = (dati.perse[id] || 0) + 1;
     if (id === 'infinita' && P.punti > dati.punti) { dati.punti = P.punti; dati.ondata = P.ondata; if (primaRec) novita.push({ che: 'record', testo: 'Nuovo record!' }); }
   }
   dati.partite++; if (dati.partite === 1 && !primaRec && dati.monete < VALE.benvenuto) guadagna(P, VALE.benvenuto - dati.monete);
   for (const k of chiuse) if (aperta(k)) novita.push({ che: 'missione', id: k }); for (const t of P.scoperti) novita.push({ che: 'mostro', id: t });
   salva(); return novita;
+}
+// che cosa c'e' nel forziere finale: quasi sempre poche monete, ogni tanto parecchie, e una volta ogni tanto un pezzo d'officina regalato
+export function forziere(P) {
+  const c = Math.random(), g = c < .6 ? 0 : c < .86 ? 1 : c < .96 ? 2 : 3, libere = Object.keys(OFFICINA).filter(k => costo(k) !== undefined); P.forziere = false;
+  if (g === 3 && libere.length) { const k = libere.sort((a, b) => costo(a) - costo(b))[Math.floor(Math.random() * Math.min(3, libere.length))]; dati.officina[k] = livello(k) + 1; salva(); return { g, nome: OFFICINA[k].nome, cosa: 'Pezzo d\'officina regalato! ' + OFFICINA[k].cosa, simbolo: 'Officina' }; }
+  const [a, b] = [[4, 7], [10, 15], [22, 30], [60, 60]][g], n = a + Math.floor(Math.random() * (b - a + 1)); guadagna(P, n); salva(); return { g, nome: `${n} monete`, cosa: 'Da spendere in officina', simbolo: 'Monete' };
 }

@@ -1,7 +1,7 @@
 // La pianta della stanza vera: angoli, porte e mobili segnati da chi gioca, in metri, con il telefono sempre al centro.
 // Qui c'e' la geometria e quello che cambia nel gioco; le schermate per segnarla stanno in mappa.js.
 import * as THREE from 'three';
-import { PAV, SOF, scena, U } from './scena.js';
+import { PAV, SOF, scena, camera, dado, U } from './scena.js';
 // alt = altezza, sotto = da dove comincia (il tavolo e' vuoto sotto), fondo = quanto e' profondo di solito, sale = i mostri ci montano sopra
 export const MOBILI = { divano: { nome: 'Divano', alt: .8, fondo: .9, sale: true, detto: 'Dietro il divano!' }, letto: { nome: 'Letto', alt: .55, fondo: 2, sale: true, detto: 'Sotto il letto!' }, tavolo: { nome: 'Tavolo', alt: .76, sotto: .68, fondo: .85, sale: true, detto: 'Sotto il tavolo!' }, armadio: { nome: 'Armadio', alt: 1.95, fondo: .6, sale: false, detto: 'Dall\'armadio!' } };
 export const pianta = { angoli: [], porte: [], mobili: [], chiusa: false, usa: false }; // chiusa = il giro dei muri e' completo, usa = vale nella partita
@@ -38,16 +38,16 @@ const X = [0, 0], V = [0, 0];
 function urto(m, dx, dy, dz) {
   const o = inMobile(m, 0, 0); X[0] = o.u; X[1] = o.v; V[0] = dx * m.ux + dz * m.uz; V[1] = dx * m.vx + dz * m.vz; let da = 0, a = 99, n = 0, segno = 0; const lim = [m.w / 2, m.d / 2];
   for (let k = 0; k < 2; k++) { if (Math.abs(V[k]) < 1e-6) { if (Math.abs(X[k]) > lim[k]) return null; continue; } const s = V[k] > 0 ? 1 : -1, t0 = (-s * lim[k] - X[k]) / V[k], t1 = (s * lim[k] - X[k]) / V[k]; if (t0 > da) { da = t0; n = k + 1; segno = -s; } a = Math.min(a, t1); }
-  const y0 = PAV + (m.K.sotto || 0), y1 = PAV + m.h; if (Math.abs(dy) < 1e-6) { if (y0 > 0 || y1 < 0) return null; } else { const s = dy > 0 ? 1 : -1, t0 = (s > 0 ? y0 : y1) / dy, t1 = (s > 0 ? y1 : y0) / dy; if (t0 > da) { da = t0; n = 3; segno = -s; } a = Math.min(a, t1); }
+  const o_ = PAV - camera.position.y, y0 = o_ + (m.K.sotto || 0), y1 = o_ + m.h; if (Math.abs(dy) < 1e-6) { if (y0 > 0 || y1 < 0) return null; } else { const s = dy > 0 ? 1 : -1, t0 = (s > 0 ? y0 : y1) / dy, t1 = (s > 0 ? y1 : y0) / dy; if (t0 > da) { da = t0; n = 3; segno = -s; } a = Math.min(a, t1); }
   return n && da < a ? { t: da, m, n: n === 3 ? new THREE.Vector3(0, segno, 0) : n === 1 ? new THREE.Vector3(m.ux * segno, 0, m.uz * segno) : new THREE.Vector3(m.vx * segno, 0, m.vz * segno) } : null;
 }
 export function mobileVerso(d) { let b = null; for (const m of pianta.mobili) { const q = urto(m, d.x, d.y, d.z); if (q && (!b || q.t < b.t)) b = q; } return b; }
 const D = new THREE.Vector3();
 export const coperto = (dir, lontano) => { if (!attiva() || !pianta.mobili.length) return false; const q = mobileVerso(dir); return !!q && q.t < lontano - .3; };
-export const nascosto = p => coperto(D.copy(p).normalize(), p.length());
+export const nascosto = p => coperto(D.copy(p).sub(camera.position).normalize(), D.copy(p).sub(camera.position).length());
 // dove batte un colpo a vuoto: muro, pavimento, soffitto o mobile
 export function raggio(d) {
-  if (!attiva()) return null; const h = Math.hypot(d.x, d.z), w = muroVerso(d.x, d.z); let t = w ? w.t / Math.max(.001, h) : 99, n = w && new THREE.Vector3(w.nx, 0, w.nz); const y = d.y < 0 ? PAV / d.y : SOF / Math.max(.001, d.y); if (y < t) { t = y; n = new THREE.Vector3(0, d.y < 0 ? 1 : -1, 0); }
+  if (!attiva()) return null; const h = Math.hypot(d.x, d.z), w = muroVerso(d.x, d.z); let t = w ? w.t / Math.max(.001, h) : 99, n = w && new THREE.Vector3(w.nx, 0, w.nz); const y = d.y < 0 ? (PAV - camera.position.y) / d.y : (SOF - camera.position.y) / Math.max(.001, d.y); if (y < t) { t = y; n = new THREE.Vector3(0, d.y < 0 ? 1 : -1, 0); }
   const q = mobileVerso(d); if (q && q.t < t) return q; return n ? { t, n } : null;
 }
 
@@ -60,6 +60,26 @@ export function punto(ang, tipo) {
     if (!tipo || tipo === 'muro') { if (w.t < (severo ? 1.5 : 1.1) || w.t > 6.6 || w.piatto < (severo ? .5 : .3) || severo && w.spigolo < .75) continue; const p = new THREE.Vector3(w.x, -.35 + Math.random() * .7, w.z); if (severo && (nascosto(p) || pianta.porte.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 1.2))) continue; return { tipo: 'muro', pos: p, nor: new THREE.Vector3(w.nx, 0, w.nz), rx: .62, ry: .62, casa: true }; }
     const r = Math.min((tipo === 'tomba' ? 2.3 : alto ? 2 : 2.6) + Math.random() * 1.2, w.t - .7); if (r < (severo ? 1.6 : 1.15) || !alto && !libero(x * r, z * r, severo ? .5 : .1)) continue; return { ...suGiu(tipo, x * r, z * r), casa: true }; }
   return null;
+}
+// --- stanza chiusa: i varchi hanno un posto loro e da li' non si muovono
+export const fissa = () => pianta.usa && pianta.chiusa;
+const daiMuri = (x, z) => { const A = pianta.angoli; let d = 99; for (let i = 0; i < A.length; i++) { const a = A[i].t, b = A[(i + 1) % A.length].t, ex = b.x - a.x, ez = b.z - a.z, k = Math.max(0, Math.min(1, ((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez || 1))); d = Math.min(d, Math.hypot(a.x + ex * k - x, a.z + ez * k - z)); } return d; };
+// un posto buono nella stanza, lontano dagli altri varchi. ang = da che parte lo si vorrebbe; senza, non conta dove sta chi gioca. Si prova sempre piu' di buon grado finche' ce n'e' uno
+export function posto(tipo, occupati, { ang = null, caso = Math.random, lontano = 1.5 } = {}) {
+  tipo ||= 'muro'; const A = pianta.angoli, n = A.length; if (n < 3) return null; const lati = A.map((a, i) => { const b = A[(i + 1) % n].t; return Math.hypot(b.x - a.t.x, b.z - a.t.z); }), giro = lati.reduce((s, l) => s + l, 0), xs = A.map(a => a.t.x), zs = A.map(a => a.t.z), x0 = Math.min(...xs), z0 = Math.min(...zs), lx = Math.max(...xs) - x0, lz = Math.max(...zs) - z0;
+  for (const k of [1, .75, .5]) { let B = null; for (let i = 0; i < 70; i++) { let d, piatto = 0;
+      if (tipo === 'muro' || tipo === 'porta') { let s = caso() * giro, j = 0; while (s > lati[j] && j < n - 1) s -= lati[j++]; const a = A[j].t, b = A[(j + 1) % n].t, ux = (b.x - a.x) / lati[j], uz = (b.z - a.z) / lati[j]; let nx = -uz, nz = ux; const x = a.x + ux * s, z = a.z + uz * s; if (!dentro(x + nx * .06, z + nz * .06)) { nx = -nx; nz = -nz; }
+        const q = .68 * k + .06; piatto = Math.max(daiMuri(x + ux * q, z + uz * q), daiMuri(x - ux * q, z - uz * q)); if (piatto > .1 || !dentro(x + nx * .9 * k, z + nz * .9 * k) || pianta.mobili.some(m => !m.K.sale && sopra(m, x + nx * .2, z + nz * .2, .4))) continue;
+        d = { tipo, pos: new THREE.Vector3(x, tipo === 'porta' ? PAV + .92 : -.35 + caso() * .6, z), nor: new THREE.Vector3(nx, 0, nz), rx: .62, ry: tipo === 'porta' ? 1.15 : .62 }; }
+      else { const x = x0 + caso() * lx, z = z0 + caso() * lz; if (!dentro(x, z) || daiMuri(x, z) < .85 * k || tipo !== 'soffitto' && !libero(x, z, .5 * k)) continue; d = suGiu(tipo, x, z); }
+      let v = 3; for (const o of occupati) v = Math.min(v, o.pos.distanceTo(d.pos)); if (v < lontano * k) continue; let voto = v + caso() * .5; if (ang != null) { const r = Math.hypot(d.pos.x, d.pos.z); if (r < 1.25 * k) continue; voto += 2.4 * (d.pos.x * Math.sin(ang) - d.pos.z * Math.cos(ang)) / r; } if (!B || voto > B.voto) B = { voto, d }; if (B && ang == null && i > 24) break; }
+    if (B) return Object.assign(B.d, { casa: true }); }
+  return null;
+}
+// i varchi di casa: sempre gli stessi per la stessa stanza, sparsi tra muri, pavimento e soffitto
+export function diCasa(gia) {
+  const a = area(), quanti = a < 9 ? 4 : a < 20 ? 5 : 6, r = dado(1 + Math.round(a * 1000) % 9973 + pianta.angoli.length * 31), L = []; for (const t of ['muro', 'muro', 'pavimento', 'muro', 'soffitto', 'muro', 'muro']) { if (gia.length + L.length >= quanti) break; const d = posto(t, [...gia, ...L], { caso: r, lontano: 1.7 }); if (d) L.push(d); }
+  return L;
 }
 // da dietro (o da dentro) un mobile, se ce n'e' uno da quella parte
 export function daMobile(ang, occupati) {

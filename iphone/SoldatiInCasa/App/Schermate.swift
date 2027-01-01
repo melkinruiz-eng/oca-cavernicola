@@ -10,7 +10,7 @@ struct Tutto: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if let v = g.vistaScansione { VistaScansione(vista: v).ignoresSafeArea() } else if let s = g.scena { VistaAR(vista: s.vista).id(ObjectIdentifier(s)).ignoresSafeArea() }
+            if let m = g.mostri { VistaMostri(vista: m.vista).id(ObjectIdentifier(m)).ignoresSafeArea() } else if let v = g.vistaScansione { VistaScansione(vista: v).ignoresSafeArea() } else if let s = g.scena { VistaAR(vista: s.vista).id(ObjectIdentifier(s)).ignoresSafeArea() }
             switch g.schermo {
             case .menu: Menu0(g: g)
             case .scansione: Scansiona(g: g)
@@ -19,6 +19,7 @@ struct Tutto: View {
             case .ritrova: Ritrova(g: g)
             case .controlla: Controlla(g: g, nome: g.pianta.nome == "Stanza" ? "" : g.pianta.nome)
             case .gioca: Mirino(g: g)
+            case .mostri: EmptyView()
             case .fine(let vinta): Fine(g: g, vinta: vinta)
             }
             if g.carica { ZStack { Color.black.ignoresSafeArea(); Cartello("Preparo i soldati…") { ProgressView() } } }
@@ -42,8 +43,9 @@ struct Menu0: View {
     @ObservedObject var g: Gioco; @State private var via: Salvata?; @State private var crediti = false
     var body: some View {
         ScrollView { VStack(spacing: 14) {
-            Text("SOLDATI IN CASA").font(.system(size: 34, weight: .black)).multilineTextAlignment(.center).padding(.top, 60)
-            Text("Entrano dalle porte di casa tua e si riparano dietro i tuoi mobili.").foregroundStyle(Color.gray).multilineTextAlignment(.center)
+            Text(g.quale == .mostri ? "MOSTRI IN CASA" : "SOLDATI IN CASA").font(.system(size: 34, weight: .black)).multilineTextAlignment(.center).padding(.top, 60)
+            HStack { Pulsante("Mostri", pieno: g.quale == .mostri) { g.quale = .mostri }; Pulsante("Soldati", pieno: g.quale == .soldati) { g.quale = .soldati } }
+            Text(g.quale == .mostri ? "Escono da varchi fissi nei muri di casa tua. E c'è anche la Strega Madre." : "Entrano dalle porte di casa tua e si riparano dietro i tuoi mobili.").foregroundStyle(Color.gray).multilineTextAlignment(.center)
             ForEach(g.stanze) { s in HStack { Pulsante("Gioca in: " + s.pianta.nome) { g.riapri(s) }; Button { via = s } label: { Image(systemName: "trash").padding(14) }.accessibilityLabel("Togli " + s.pianta.nome) } }
             Pulsante(g.scansiona ? "Scansiona una stanza nuova" : "Prepara una stanza nuova", pieno: g.stanze.isEmpty) { g.nuovaStanza() }
             if g.scansiona { Button("Preferisco colorare il pavimento") { g.nuovaStanza(aMano: true) }.font(.subheadline).padding(6) } else { Text("Passi il telefono sul pavimento, dici da dove entrano e giochi.").font(.footnote).foregroundStyle(Color.gray).multilineTextAlignment(.center) }
@@ -120,7 +122,7 @@ struct Controlla: View {
                 Text(g.avviso ?? "Il disegno combacia con la stanza? Se no, trascinalo con un dito e giralo con i pulsanti.").font(.subheadline).multilineTextAlignment(.center).padding(12).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 14)); Spacer()
                 HStack { ForEach([("rotate.left", "Gira a sinistra", 0), ("rotate.right", "Gira a destra", 1), ("arrow.up", "Alza", 2), ("arrow.down", "Abbassa", 3)], id: \.2) { x in Button { switch x.2 { case 0: g.gira(1); case 1: g.gira(-1); case 2: g.alza(0.02); default: g.alza(-0.02) } } label: { Image(systemName: x.0).font(.title3).frame(width: 52, height: 44).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 12)) }.buttonRepeatBehavior(.enabled).accessibilityLabel(x.1) } }
                 VStack(spacing: 10) {
-                    Disegno(t: Tavola(pianta: g.pianta)).frame(height: 170); Text("Porte: \(g.pianta.porte.count)   Mobili: \(g.pianta.mobili.count)").font(.footnote); if g.pianta.porte.isEmpty { Text("Non vedo porte: i soldati compariranno in giro per la stanza.").font(.footnote).foregroundStyle(Color.yellow).multilineTextAlignment(.center) }
+                    Disegno(t: Tavola(pianta: g.pianta)).frame(height: 170); Text("Porte: \(g.pianta.porte.count)   Mobili: \(g.pianta.mobili.count)").font(.footnote); if g.pianta.porte.isEmpty { Text("Non vedo porte: entreranno da altri punti della stanza.").font(.footnote).foregroundStyle(Color.yellow).multilineTextAlignment(.center) }
                     TextField("Nome, per esempio Salotto", text: $nome).textFieldStyle(.roundedBorder); Pulsante("Va bene, gioca") { g.gioca(nome: nome) }; Button("Torna al menu") { g.menu() }.font(.footnote)
                 }.padding(16).background(Color.black.opacity(0.72)).clipShape(RoundedRectangle(cornerRadius: 20))
             }.padding(14)

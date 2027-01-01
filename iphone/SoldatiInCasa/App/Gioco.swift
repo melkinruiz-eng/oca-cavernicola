@@ -13,6 +13,8 @@ struct Stato: Equatable { var passo = Segnatura.Passo.pavimento, metri = 0, muri
 /// le interruzioni della telecamera: una telefonata, un'altra app, un guasto
 final class AscoltoSessione: NSObject, ARSessionDelegate {
     nonisolated(unsafe) var pausa: ((Bool) -> Void)?
+    nonisolated(unsafe) var quadro: ((ARFrame) -> Void)?
+    nonisolated func session(_ session: ARSession, didUpdate frame: ARFrame) { quadro?(frame) }
     nonisolated(unsafe) var rotta: ((ARSession, Error) -> Void)?
     nonisolated func sessionWasInterrupted(_ session: ARSession) { pausa?(true) }
     nonisolated func sessionInterruptionEnded(_ session: ARSession) { pausa?(false) }
@@ -22,7 +24,11 @@ final class AscoltoSessione: NSObject, ARSessionDelegate {
 }
 
 @MainActor final class Gioco: ObservableObject {
-    enum Schermo: Equatable { case menu, scansione, elabora, segna, ritrova, controlla, gioca, fine(vinta: Bool) }
+    enum Quale: String { case mostri, soldati }
+    /// a che cosa si gioca: la stanza segnata vale per tutti e due
+    @Published var quale = Quale(rawValue: UserDefaults.standard.string(forKey: "quale") ?? "") ?? .mostri { didSet { UserDefaults.standard.set(quale.rawValue, forKey: "quale") } }
+    @Published private(set) var mostri: Mostri?
+    enum Schermo: Equatable { case menu, scansione, elabora, segna, ritrova, controlla, gioca, mostri, fine(vinta: Bool) }
     static let CARICATORE = 30
     @Published var schermo = Schermo.menu; @Published var stanze: [Salvata] = Archivio.tutte(); @Published var errore: String?; @Published var avviso: String?; @Published var negata = false; @Published var carica = false
     @Published var pianta = Pianta(); @Published private(set) var stato = Stato(); @Published private(set) var tavola: Tavola?; @Published var tipo = Mobile.Tipo.divano; @Published var miraVa = false; @Published var pavimentoVisto = false; @Published var sulMobile = false; @Published var sulMuro = false; @Published var fermoTroppo = false
@@ -48,14 +54,14 @@ final class AscoltoSessione: NSObject, ARSessionDelegate {
         AVCaptureDevice.requestAccess(for: .video) { si in Task { @MainActor in
             guard si else { self.negata = true; self.errore = "Il gioco ha bisogno della fotocamera. Accendila in Impostazioni, Soldati in casa."; return }; if self.carica { return }
             guard ARWorldTrackingConfiguration.isSupported else { self.errore = "Questo telefono non regge la realtà aumentata."; return }
-            self.spegni(); UIApplication.shared.isIdleTimerDisabled = true; if self.modelli != nil { poi(); return }
+            self.spegni(); UIApplication.shared.isIdleTimerDisabled = true; if self.modelli != nil || self.quale == .mostri { poi(); return }
             // i soldati si caricano adesso, a telecamera spenta: farlo a meta' strada bloccherebbe l'immagine. Se qui non va, si riprova all'inizio della partita
             let g = self.giroScansione; self.carica = true; try? await Task.sleep(nanoseconds: 80_000_000); if g == self.giroScansione { self.modelli = try? Modelli() }; self.carica = false; if g == self.giroScansione { poi() }
         } }
     }
     func impostazioni() { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
     private func spegni() {
-        giroScansione += 1; vistaScansione?.captureSession.stop(); vistaScansione = nil; giro?.cancel(); giro = nil; scena?.sgombra(); scena = nil; sessione?.pause(); sessione = nil; partita = nil; mappa = nil; avviso = nil; grilletto = false; filo = nil; segue = false; mirato = nil; miraVa = false; ferma = false; perso = 0; esito = nil; storia = []; tavola = nil; cercaTerra = false; suoni.ferma(); UIApplication.shared.isIdleTimerDisabled = false
+        giroScansione += 1; vistaScansione?.captureSession.stop(); vistaScansione = nil; orecchie.quadro = nil; mostri?.chiudi(); mostri = nil; giro?.cancel(); giro = nil; scena?.sgombra(); scena = nil; sessione?.pause(); sessione = nil; partita = nil; mappa = nil; avviso = nil; grilletto = false; filo = nil; segue = false; mirato = nil; miraVa = false; ferma = false; perso = 0; esito = nil; storia = []; tavola = nil; cercaTerra = false; suoni.ferma(); UIApplication.shared.isIdleTimerDisabled = false
     }
     func menu() { spegni(); stanze = Archivio.tutte(); schermo = .menu }
     /// stessa sessione della scansione, senza azzerarla: cosi' i muri restano dove sono stati visti
@@ -68,7 +74,7 @@ final class AscoltoSessione: NSObject, ARSessionDelegate {
     }
 
     /// telefonata o altra app: tutto aspetta, e si riparte solo quando la stanza e' stata ritrovata
-    private func pausa(_ si: Bool) { guard scena != nil else { return }; ferma = si; grilletto = false; if si { avviso = "La telecamera è in pausa" } else if schermo == .gioca || schermo == .segna { suoni.accendi() } }
+    private func pausa(_ si: Bool) { guard scena != nil else { return }; if let m = mostri { if si { m.smarrito(true) }; return }; ferma = si; grilletto = false; if si { avviso = "La telecamera è in pausa" } else if schermo == .gioca || schermo == .segna { suoni.accendi() } }
 
     // MARK: una stanza nuova
     func nuovaStanza(aMano: Bool = false) {
@@ -146,8 +152,17 @@ final class AscoltoSessione: NSObject, ARSessionDelegate {
         do { try Archivio.salva(x) } catch { errore = "Non riesco a salvare la stanza: \(error.localizedDescription)" }
         // la memoria visiva pesa parecchi mega: si scrive in disparte, senza fermare la partita
         if conMappa { let id = x.id; s.getCurrentWorldMap { m, _ in guard let m else { return }; DispatchQueue.global(qos: .utility).async { try? Archivio.salva(m, id) } } }
+        if quale == .mostri { apriMostri(sc, s); return }
         do { if modelli == nil { modelli = try Modelli() } } catch { errore = "Non riesco a caricare il soldato: \(error)"; return }
         sc.disegna(nil); tavola = nil; cercaTerra = false; comincia()
+    }
+    /// da qui disegna la pagina del gioco: la sessione resta la stessa, quindi muri e varchi stanno dove li hai segnati
+    private func apriMostri(_ sc: Scena, _ s: ARSession) {
+        giro?.cancel(); giro = nil; cercaTerra = false; tavola = nil; mirato = nil; miraVa = false; avviso = nil; sc.sgombra(); sc.disegna(nil); suoni.accendi(); suoni.ferma()
+        let m = Mostri(pianta) { [weak self] e in self?.menu(); if let e { self?.errore = e } }; mostri = m; schermo = .mostri
+        orecchie.quadro = { [weak m] f in MainActor.assumeIsolated { m?.quadro(f) } }; s.run(Scena.ricetta(nil))
+        // salvata la memoria della stanza non serve piu' cercare superfici: meno fatica, meno caldo
+        Task { @MainActor [weak self] in try? await Task.sleep(nanoseconds: 4_000_000_000); guard let g = self, g.mostri === m, g.sessione === s else { return }; let c = ARWorldTrackingConfiguration(); c.planeDetection = []; c.environmentTexturing = .none; s.run(c) }
     }
     func comincia() {
         guard let sc = scena, let M = modelli else { return }; sc.sgombra(); var c = sc.occhio.p.piano; if let (a, b) = pianta.bordi, c.x < a.x || c.y < a.y || c.x > b.x || c.y > b.y { c = (a + b) / 2 }
