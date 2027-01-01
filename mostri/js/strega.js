@@ -11,7 +11,7 @@ import { annuncia } from './eventi.js';
 const V = THREE.Vector3, R = Math.random, VERDE = 0xa6ff2e, VIOLA = 0xa040ff;
 
 // --- com'e' fatta. I colori stanno in una tavolozza 256x256 a quadretti di 32; 'occhio' e 'gemma' brillano di luce propria (vedi OCCHI in materiali.js)
-const TINTE = { pelle: '#5b9a45', pelle2: '#39692f', veste: '#2b1740', veste2: '#46205e', fodera: '#8c1f74', nero: '#0d0812', oro: '#b5852b', capelli: '#a9a2ba', capelli2: '#6d6484', denti: '#e6d9a6', artigli: '#1b1018', bocca: '#4a0f26', labbra: '#7a2b3f', rosa: '#ff9fb4', rosa2: '#e8688c', zucca: '#f47a14', legno: '#8a5a30' }, NOMI = Object.keys(TINTE);
+const TINTE = { pelle: '#5b9a45', pelle2: '#39692f', veste: '#2b1740', veste2: '#46205e', fodera: '#8c1f74', nero: '#0d0812', oro: '#b5852b', capelli: '#a9a2ba', capelli2: '#6d6484', denti: '#e6d9a6', artigli: '#1b1018', bocca: '#4a0f26', labbra: '#7a2b3f', rosa: '#ff9fb4', rosa2: '#e8688c', zucca: '#f47a14', legno: '#8a5a30', legno2: '#4f2a12', bianco: '#f6f2e8', oro2: '#f2982c' }, NOMI = Object.keys(TINTE);
 export const LUCI = [[240, 240, 15, '#c8ff3a', 1], [240, 200, 15, '#7dff3a', 1]]; // gli occhi e il cuore
 const casella = n => n === 'occhio' ? [246, 240] : n === 'gemma' ? [246, 200] : [16 + 32 * (NOMI.indexOf(n) % 7), 16 + 32 * Math.floor(NOMI.indexOf(n) / 7)];
 export function tavolozza() { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#123'; g.fillRect(0, 0, 256, 256); for (const n of NOMI) { const [x, y] = casella(n); g.fillStyle = TINTE[n]; g.fillRect(x - 16, y - 16, 32, 32); } return { image: c, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }; }
