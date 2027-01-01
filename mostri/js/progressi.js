@@ -3,11 +3,14 @@
 import { su } from './eventi.js';
 const CHIAVE = 'mostri-in-casa', num = x => Number.isFinite(x) && x > 0 ? Math.floor(x) : 0;
 const tabella = o => { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o)) r[k] = num(o[k]); return r; };
+// i giorni si contano su un calendario senza ora legale; una data che non esiste vale "mai aperto"
+const quale = s => { const [a, m, g] = s.split('-').map(Number), d = new Date(Date.UTC(a, m - 1, g)); return d.getUTCMonth() === m - 1 && d.getUTCDate() === g ? d / 864e5 : NaN; };
+const leggiGiorno = g => g && typeof g === 'object' && typeof g.data === 'string' && /^\d{4}-\d\d-\d\d$/.test(g.data) && quale(g.data) ? { data: g.data, fila: Math.max(1, Math.min(7, num(g.fila))) } : null;
 function leggi() {
   let r = null; try { r = JSON.parse(localStorage.getItem(CHIAVE)); } catch { /* memoria chiusa o rovinata: si riparte */ } if (!r || typeof r !== 'object') r = {};
   const s = r.sfida && typeof r.sfida === 'object' && typeof r.sfida.data === 'string' ? { data: r.sfida.data, punti: num(r.sfida.punti), ondata: num(r.sfida.ondata) } : null;
   const st = tabella(r.stelle), arrivo = [4, 7, 10].filter(x => num(r.ondata) > x).length; if (arrivo > (st.infinita || 0)) st.infinita = arrivo; // il vecchio record vale le sue stelle
-  return { punti: num(r.punti), ondata: num(r.ondata), monete: num(r.monete), partite: num(r.partite), sfide: num(r.sfide), stelle: st, perse: tabella(r.perse), officina: tabella(r.officina), album: tabella(r.album), sfida: s };
+  return { punti: num(r.punti), ondata: num(r.ondata), monete: num(r.monete), partite: num(r.partite), sfide: num(r.sfide), stelle: st, perse: tabella(r.perse), officina: tabella(r.officina), album: tabella(r.album), carte: tabella(r.carte), giorno: leggiGiorno(r.giorno), sfida: s };
 }
 export const dati = leggi();
 export const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); } catch { /* senza memoria i progressi durano finche' la pagina resta aperta */ } };
@@ -29,13 +32,43 @@ export const OFFICINA = {
   mitra: { nome: 'Mitra oliato', cosa: 'Danno del mitra +15%', costi: [50, 100, 200], fa: (P, l) => { P.forza.mitra = 1 + .15 * l; } },
   fucile: { nome: 'Fucile a pompa XL', cosa: 'Danno del fucile +15%', costi: [50, 100, 200], fa: (P, l) => { P.forza.fucile = 1 + .15 * l; } },
   bomba: { nome: 'Bomba di scorta', cosa: 'Una bomba in più a ogni partita', costi: [70, 180], fa: (P, l) => { P.bombe += l; } },
-  zaino: { nome: 'Mitra nello zaino', cosa: 'Cominci ogni partita già col mitra', costi: [200], fa: P => { P.armi.push('mitra'); } },
+  zaino: { nome: 'Mitra nello zaino', get cosa() { return carta('mitra').liv ? 'Il mitra ce l\'hai già con le carte: qui fa il 15% di danno in più' : 'Cominci ogni partita già col mitra'; }, costi: [200], fa: P => { if (carta('mitra').liv) P.forza.mitra = (P.forza.mitra || 1) * 1.15; else P.armi.push('mitra'); } }, // mai sprecato: se il mitra c'e' gia', lo rinforza
 };
 export const livello = k => Math.min(dati.officina[k] || 0, OFFICINA[k].costi.length);
 export const costo = k => OFFICINA[k].costi[livello(k)]; // niente = gia' al massimo
 export function compra(k) { const c = costo(k); if (c === undefined || dati.monete < c) return false; dati.monete -= c; dati.officina[k] = livello(k) + 1; salva(); return true; }
 export const siPuoComprare = () => Object.keys(OFFICINA).some(k => costo(k) <= dati.monete);
-export const equipaggia = P => { for (const k in OFFICINA) { const l = livello(k); if (l) OFFICINA[k].fa(P, l); } };
+export const equipaggia = P => { for (const k in OFFICINA) { const l = livello(k); if (l) OFFICINA[k].fa(P, l); } for (const k in CARTE) { const { liv } = carta(k), b = bonus(k, liv); if (liv && !P.armi.includes(k)) P.armi.push(k); if (b) P.forza[k] = (P.forza[k] || 1) * (1 + b / 100); } };
+
+// --- carte: i pezzi trovati nei forzieri fanno salire di livello le armi. Si salva solo il totale dei pezzi, il livello si ricava
+export const CARTE = { pistola: { nome: 'Pistola', simbolo: 'Pistola', di: 'pistola' }, mitra: { nome: 'Mitra', simbolo: 'Mitra', di: 'mitra' }, fucile: { nome: 'Fucile a pompa', simbolo: 'Fucile a pompa', di: 'fucile' } };
+const PASSI = [10, 20, 30, 40, 50], TUTTI = PASSI.reduce((a, b) => a + b, 0), PIU = 5;
+export const bonus = (k, liv) => PIU * (k === 'pistola' ? liv : Math.max(0, liv - 1)); // in percento: per mitra e fucile il primo livello e' averli
+// liv = livello, ha/serve = pezzi verso il prossimo, max = non sale piu'
+export function carta(k, tot = dati.carte[k] || 0) { let ha = Math.min(tot, TUTTI), liv = 0; while (liv < PASSI.length && ha >= PASSI[liv]) ha -= PASSI[liv++]; const max = liv === PASSI.length; return { k, liv, max, ha: max ? 1 : ha, serve: max ? 1 : PASSI[liv], grado: liv ? `Livello ${liv}` : k === 'pistola' ? 'Livello base' : 'Da sbloccare' }; }
+const scarse = () => Object.keys(CARTE).filter(k => !carta(k).max);
+// da' n pezzi di un'arma a caso e prepara la carta del forziere. Niente = le armi sono tutte al massimo
+function pezzi(n) {
+  const L = scarse(); if (!L.length) return null; const k = L[Math.floor(Math.random() * L.length)], prima = carta(k); dati.carte[k] = Math.min(TUTTI, (dati.carte[k] || 0) + n); const dopo = carta(k), sale = dopo.liv > prima.liv, manca = dopo.serve - dopo.ha, N = CARTE[k];
+  return { nome: `${n} pezzi di ${N.di}`, simbolo: N.simbolo, cosa: dopo.max ? 'Livello massimo!' : `${manca === 1 ? 'Ne manca 1' : `Ne mancano ${manca}`} ${dopo.liv || k === 'pistola' ? `per il livello ${dopo.liv + 1}` : 'per sbloccarlo'}`, carta: { prima, dopo, festa: !sale ? '' : k !== 'pistola' && !prima.liv ? `${N.nome} sbloccato!` : `${N.nome} al livello ${dopo.liv}!`, poi: k !== 'pistola' && !prima.liv ? 'Lo hai da inizio partita.' : `Danno +${bonus(k, dopo.liv)}% con le carte.` } };
+}
+
+// --- rilancio: si paga, il premio si butta e arriva un altro forziere. Nella stessa ondata costa ogni volta il doppio
+export const costoRilancio = P => 3 * 2 ** (P.rilanci || 0);
+export function rilancia(P) { const c = costoRilancio(P); if (dati.monete < c) return false; dati.monete -= c; P.spese = (P.spese || 0) + c; P.rilanci = (P.rilanci || 0) + 1; salva(); return true; }
+
+// --- forziere del giorno: sette giorni di fila, poi si ricomincia. Una settimana intera vale 33 monete e 17 pezzi
+export const SETTIMANA = [{ monete: 3 }, { monete: 4 }, { pezzi: 3 }, { monete: 5 }, { monete: 6 }, { pezzi: 4 }, { monete: 15, pezzi: 10 }];
+// pronto, quale giorno tocca (1-7), quanti gia' presi in questa fila, saltato, quando torna. Conta la data piu' avanti mai vista: con l'orologio indietro si aspetta e basta
+export function giorno() {
+  const o = oggi(), g = dati.giorno; if (!g) return { pronto: true, tocca: 1, presi: 0 }; let d = quale(o) - quale(g.data); if (d < -31) { g.data = o; d = 0; salva(); } // orologio che era rimasto nel futuro: oggi niente, da domani si riprende
+  if (d <= 0) { const [a, m, x] = g.data.split('-').map(Number); return { pronto: false, tocca: g.fila, presi: g.fila, torna: new Date(a, m - 1, x + 1) }; }
+  return d === 1 ? { pronto: true, tocca: g.fila % 7 + 1, presi: g.fila % 7 } : { pronto: true, tocca: 1, presi: 0, saltato: g.fila > 1 };
+}
+export function apriGiorno() {
+  const { pronto, tocca } = giorno(); if (!pronto) return null; const S = SETTIMANA[tocca - 1]; dati.giorno = { data: oggi(), fila: tocca }; const q = S.pezzi && pezzi(S.pezzi), n = (S.monete || 0) + (S.pezzi && !q ? S.pezzi : 0); dati.monete += n; salva(); const g = tocca === 7 ? 3 : tocca > 4 ? 1 : 0;
+  if (q && n) q.carta.poi += ` E ${n} monete!`; return q ? { g, ...q, nome: n ? `${q.nome} e ${n} monete` : q.nome } : { g, nome: `${n} monete`, cosa: 'Da spendere in officina', simbolo: 'Monete' };
+}
 
 // --- monete e album durante la partita
 // poche: l'officina si riempie piano, e il grosso sta nel forziere di fine missione. Un mostro su cinque lascia una moneta
@@ -62,13 +95,14 @@ export function chiudi(P, { id, vinta, stelle }) {
     if (vinta || id === 'infinita' && P.superate > 2) P.forziere = true; if (!vinta && !prima) dati.perse[id] = (dati.perse[id] || 0) + 1;
     if (id === 'infinita' && P.punti > dati.punti) { dati.punti = P.punti; dati.ondata = P.ondata; if (primaRec) novita.push({ che: 'record', testo: 'Nuovo record!' }); }
   }
-  dati.partite++; if (dati.partite === 1 && !primaRec && dati.monete < VALE.benvenuto) guadagna(P, VALE.benvenuto - dati.monete);
+  dati.partite++; if (dati.partite === 1 && !primaRec && dati.monete + (P.spese || 0) < VALE.benvenuto) guadagna(P, VALE.benvenuto - dati.monete - (P.spese || 0));
   for (const k of chiuse) if (aperta(k)) novita.push({ che: 'missione', id: k }); for (const t of P.scoperti) novita.push({ che: 'mostro', id: t });
   salva(); return novita;
 }
-// che cosa c'e' nel forziere finale: quasi sempre poche monete, ogni tanto parecchie, e una volta ogni tanto un pezzo d'officina regalato
+// che cosa c'e' nel forziere finale: poche monete, ogni tanto parecchie, e una volta ogni tanto un pezzo d'officina regalato. Due volte su cinque, al posto delle monete, pezzi di un'arma
 export function forziere(P) {
   const c = Math.random(), g = c < .6 ? 0 : c < .86 ? 1 : c < .96 ? 2 : 3, libere = Object.keys(OFFICINA).filter(k => costo(k) !== undefined); P.forziere = false;
+  if (Math.random() < .4) { const [a, b] = [[3, 4], [5, 7], [9, 11], [16, 16]][g], q = pezzi(a + Math.floor(Math.random() * (b - a + 1))); if (q) { salva(); return { g, ...q }; } }
   if (g === 3 && libere.length) { const k = libere.sort((a, b) => costo(a) - costo(b))[Math.floor(Math.random() * Math.min(3, libere.length))]; dati.officina[k] = livello(k) + 1; salva(); return { g, nome: OFFICINA[k].nome, cosa: 'Pezzo d\'officina regalato! ' + OFFICINA[k].cosa, simbolo: 'Officina' }; }
   const [a, b] = [[4, 7], [10, 15], [22, 30], [60, 60]][g], n = a + Math.floor(Math.random() * (b - a + 1)); guadagna(P, n); salva(); return { g, nome: `${n} monete`, cosa: 'Da spendere in officina', simbolo: 'Monete' };
 }
