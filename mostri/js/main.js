@@ -16,6 +16,7 @@ import * as Pr from './progressi.js';
 import * as Sc from './schermate.js';
 import * as F from './forzieri.js';
 import * as Co from './cofano.js';
+import * as Ba from './bacchetta.js';
 import * as Pi from './pianta.js';
 import * as Ma from './mappa.js';
 import * as Casa from './casa.js';
@@ -26,6 +27,7 @@ const $ = s => document.querySelector(s), { scena, camera } = W, video = $('#vid
 const R = new THREE.WebGLRenderer({ canvas: tela, alpha: true, antialias: true, powerPreference: 'high-performance' }); R.setClearColor(0, 0); R.autoClear = false; daiVideo(video, R); R.setPixelRatio(Math.min(2, devicePixelRatio));
 // --- armi: danno per colpo, cad = secondi tra i colpi, cono = apertura della rosa
 const ARMI = { pistola: { nome: 'Pistola', danno: 1, cad: .2, colpi: 12 }, mitra: { nome: 'Mitra', danno: .6, cad: .085, colpi: 45 }, fucile: { nome: 'Fucile a pompa', danno: 4, cad: .75, colpi: 6, cono: .13 } };
+ARMI.bacchetta = Ba.ARMA; // si vince dalla strega, e non c'e' ne' in due ne' nella sfida
 let stato = 'carica', P = null, varchi = [], tasto = false, ultimoT = 0, pronto = false, inPausaDa = '';
 const dir = new THREE.Vector3(), inv = new THREE.Quaternion(), vista = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), quadro = new THREE.Vector3();
 const daOcchio = p => vista.subVectors(p, camera.position), orecchio = p => tmp2.copy(p).sub(camera.position).applyQuaternion(inv).clone(), caso = a => a[Math.floor(Math.random() * a.length)];
@@ -45,6 +47,7 @@ let scelta = 'infinita'; // la missione in corso: varchi, tesoro, buio, infinita
 function comincia() {
   viaMenu(); M.pulisci(); Mi.pulisci(); togliFissati(); if (Casa.app) { Casa.monta(); rifaiVarchi(); } Pi.pianta.usa = Pi.pianta.chiusa && (scelta !== 'sfida' || Casa.app); /* la sfida e' uguale per tutti: niente mappa */ P = nuova(); Object.assign(P, { id: scelta, fase: 0, superate: 0, gioco: 0, monete: 0, forza: {}, pugno: 1, pugnoOgni: 1.6, moltiplica: 1, duri: 1, mis: ['varchi', 'tesoro', 'buio', 'zombi', 'strega'].includes(scelta) ? Mi.MISSIONI[scelta] : null }); tempo.scala = 1; if (scelta !== 'duo') Pr.equipaggia(P); /* in due si parte pari */
   if (scelta === 'sfida') { P.sfida = { ...Mi.sfidaDi(Pr.oggi()) }; P.forza = {}; Object.assign(P, { vita: 100, max: 100, pugno: 1, pugnoOgni: 1.6, cari: 1, bombe: 1, armi: ['pistola'] }); /* armi uguali per tutti */ const r = P.sfida.regola; r.fa(P); P.duri = r.duri || 1; Pr.apriSfida(P); }
+  if (scelta !== 'sfida' && scelta !== 'duo') Ba.equipaggia(P, R);
   for (const a of P.armi) P.colpi[a] = capienza(a); cambia(P.arma); annuncia('inizio', { P }); $('#schizzi').replaceChildren(); $('#buio').style.opacity = 0; if (scelta !== 'tesoro') Mi.buttaTesoro(); for (const v of varchi) { v.m.visible = !P.sfida || Casa.app; v.pronto = 0; v.occupato = false; } R.compile(scena, camera); /* lampadina e forziere pronti da subito, niente scatti a meta' partita */ avanti();
 }
 F.collega({ P: () => P });
@@ -54,7 +57,7 @@ const K = { dir, get varchi() { const L = varchi.filter(v => v.m.visible); for (
   dove: T => Mi.dove(P, T), ritmo: () => Mi.ritmo(P), seme: f => P.sfida ? Mi.conSeme(`${P.sfida.data}/${P.ondata}/${P.chiamati = (P.chiamati || 0) + 1}`, f) : f() };
 function fuori() { camera.getWorldDirection(dir); P.attesa = 0; return Regia.passo(P, 0, K); } // fa partire subito il prossimo
 function dirige(dt) { // vero quando l'ondata e' finita
-  camera.getWorldDirection(dir); const h = mirato(ARMI[P.arma].cono || 0); $('#mira').classList.toggle('su', !!h); M.fissa(P.cadT > 0 || !h ? null : h.m, dt * tempo.scala); return Regia.passo(P, dt, K);
+  camera.getWorldDirection(dir); const h = mirato(ARMI[P.arma].cono || ARMI[P.arma].guida || 0); $('#mira').classList.toggle('su', !!h); M.fissa(P.cadT > 0 || !h ? null : h.m, dt * tempo.scala); return Regia.passo(P, dt, K);
 }
 function addenta(m) { // il granchio non morde: ruba meta' dei colpi e scappa
   const c = P.colpi[P.arma]; if (m.tipo === 'crab' && c > 1 && !P.ricT) { const n = Math.ceil(c / 2); P.colpi[P.arma] -= n; M.fuggi(m, n, K.varchi); annuncia('rubato', { m, colpi: n }); avviso('Al ladro!', 'Fermalo prima che entri nel varco', 1.4); vibra(40); disegna(); return; } ferita(Math.round(m.T.danno * m.dm), m.T.tinta);
@@ -67,27 +70,28 @@ const tiro = m => { const p = daOcchio(m.pos), a = p.dot(dir); if (a < .1 || !M.
 function mirato(cono = 0) { let b = null; for (const m of M.vivi) { const h = tiro(m); if (h && h.d < h.r + cono * h.a && (!b || h.a < b.a)) b = { ...h, m }; } for (const p of M.palle) { const q = daOcchio(p.g.position), a = q.dot(dir); if (a < .1) continue; const d = Math.sqrt(Math.max(0, q.lengthSq() - a * a)); if (d < (p.r || .17) + .04 * a + cono * a && (!b || a < b.a)) b = { a, d, p }; }
   for (const o of Mi.bersagli) { const q = daOcchio(o.pos), a = q.dot(dir); if (a < .1) continue; const d = Math.sqrt(Math.max(0, q.lengthSq() - a * a)); if (d < o.r + .02 * a + cono * a * .5 && (!b || a < b.a)) b = { a, d, o }; } return b; }
 function preso(h, A, quota = 1) {
-  if (h.o) { suona('colpito', orecchio(h.o.pos), .4); h.o.botta(A.danno * (A.cono ? 1.6 : 1) * P.danno * (P.forza[P.arma] || 1) * quota); return; }
+  if (h.o) { suona('colpito', orecchio(h.o.pos), .4); h.o.botta(A.danno * (A.cono ? 1.6 : A.porta || 1) * P.danno * (P.forza[A.chi || P.arma] || 1) * quota); return; }
   if (h.p?.cosa) { const c = h.p.cosa, mano = h.p.inMano; M.spacca(h.p); M.toglipalla(h.p); suona(c === 'maiale' ? 'oink' : c === 'pozione' ? 'bolla' : 'beccato', orecchio(h.p.g.position)); punti(mano ? 150 : 60); if (c === 'maiale' && !mano) { P.vita = Math.min(P.max, P.vita + 4); avviso('Oink!', 'Maialino liberato, +4 vita', 1, true); disegna(); } return; }
   if (h.p) { W.schizza(h.p.g.position, h.p.tinta, 8, 1.6, .025); M.toglipalla(h.p); suona('colpito', orecchio(tmp.copy(dir).multiplyScalar(h.a)), 1.5); punti(25); return; }
   const m = h.m; if (M.para(m)) { M.parato(m); if (!P.visti.has('para')) { P.visti.add('para'); avviso('Para tutto!', 'Aspetta la bocca aperta o dagli un pugno', 1.8); } return; }
   // cr: 0 corpo, 1 punto debole, 2 punto debole scoperto
-  const cr = M.critico(m, dir, A.cono), spia = m.stato === 'spia', da = A.danno * P.danno * (P.forza[P.arma] || 1) * quota * M.MOLT[cr] * (spia ? 1.5 : 1); suona(cr > 1 ? 'critico' : 'colpito', orecchio(m.pos), cr); annuncia('colpito', { m, centro: cr > 0, critico: cr > 1, danno: da }); if (cr > 1) { W.schizza(m.pos, 0xffd21f, 8, 3, .02); punti(20); }
+  const cr = M.critico(m, dir, A.cono), spia = m.stato === 'spia', da = A.danno * P.danno * (P.forza[A.chi || P.arma] || 1) * quota * Math.min(A.tetto || 9, M.MOLT[cr]) * (spia ? 1.5 : 1); suona(cr > 1 ? 'critico' : 'colpito', orecchio(m.pos), cr); annuncia('colpito', { m, centro: cr > 0, critico: cr > 1, danno: da }); if (cr > 1) { W.schizza(m.pos, 0xffd21f, 8, 3, .02); punti(20); }
   if (spia && !m.beccato) { m.beccato = true; punti(100); suona('beccato'); avviso('Beccato!', '', .8, true); annuncia('beccato', { m }); }
-  if (M.colpisci(m, da, dir, A.cono ? .7 : .22, cr)) morto(m);
+  if (M.colpisci(m, da, dir, A.spinta || (A.cono ? .7 : .22), cr)) morto(m);
 }
 const punti = n => { P.punti += Math.round(n * P.moltiplica * (1 + Math.min(20, P.combo) * .1)); };
 function morto(m) { P.uccisi++; P.combo++; P.comboT = 4.5; punti(m.T.punti); suona('muore', orecchio(m.pos)); annuncia('morto', { m, P, ultimo: !P.coda.length && !M.vivi.some(q => q !== m && q.stato !== 'muore') }); if (m.bottino) ripresi(m); if (m.T.capo) { P.vita = Math.min(P.max, P.vita + 30); avviso(m.T.nome + ' sconfitto!', '+30 vita'); } }
 function spara() {
   const A = ARMI[P.arma]; if (P.cadT > 0 || P.ricT > 0) return; if (P.colpi[P.arma] <= 0) { suona('vuoto'); ricarica(); P.cadT = .25; return; }
-  P.colpi[P.arma]--; P.cadT = A.cad / P.cad; P.sparati++; P.rinculo = 1; annuncia('sparo', { arma: P.arma }); suona(P.arma); camera.getWorldDirection(dir); vibra(A.cono ? 45 : 18);
+  P.colpi[P.arma]--; P.cadT = A.cad / P.cad; if (!A.guida) P.sparati++; P.rinculo = 1; annuncia('sparo', { arma: P.arma }); suona(P.arma); camera.getWorldDirection(dir); vibra(A.cono ? 45 : 18);
   const canna = dallaCanna(camera, tmp).clone(); W.lampo.position.copy(canna); W.lampo.intensity = 9;
-  if (A.cono) { let n = 0; for (const m of [...M.vivi]) { const h = tiro(m); if (h && h.d < h.r + A.cono * h.a) { n++; preso({ ...h, m }, A, Math.max(.35, Math.min(1, 1.9 / h.a))); } } for (const p of [...M.palle]) { const q = daOcchio(p.g.position); if (q.angleTo(dir) < .2) preso({ p, a: q.length(), d: 0 }, A); } const o = !n && mirato(A.cono); if (o?.o) { n++; preso(o, A, Math.max(.35, Math.min(1, 1.9 / o.a))); } if (n) { P.presi++; botta(); } for (let i = 0; i < 6; i++) { const d = dir.clone().add(tmp.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(A.cono * 1.6)).normalize(); W.scia(canna, n ? d.multiplyScalar(3).add(camera.position) : W.crepa(d)); } }
+  if (A.guida) Ba.lancia(mirato(A.guida), dir); /* il maialino conta come colpo sparato quando scoppia */
+  else if (A.cono) { let n = 0; for (const m of [...M.vivi]) { const h = tiro(m); if (h && h.d < h.r + A.cono * h.a) { n++; preso({ ...h, m }, A, Math.max(.35, Math.min(1, 1.9 / h.a))); } } for (const p of [...M.palle]) { const q = daOcchio(p.g.position); if (q.angleTo(dir) < .2) preso({ p, a: q.length(), d: 0 }, A); } const o = !n && mirato(A.cono); if (o?.o) { n++; preso(o, A, Math.max(.35, Math.min(1, 1.9 / o.a))); } if (n) { P.presi++; botta(); } for (let i = 0; i < 6; i++) { const d = dir.clone().add(tmp.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(A.cono * 1.6)).normalize(); W.scia(canna, n ? d.multiplyScalar(3).add(camera.position) : W.crepa(d)); } }
   else { const h = mirato(); if (h) { P.presi++; W.scia(canna, dir.clone().multiplyScalar(h.a).add(camera.position)); preso(h, A); botta(); } else W.scia(canna, W.crepa(dir)); }
   if (P.colpi[P.arma] <= 0) ricarica(); disegna();
 }
 let bT = 0; const botta = () => { $('#mira').classList.add('preso'); bT = .09; };
-const capienza = a => Math.round(ARMI[a].colpi * P.cari); function ricarica() { if (P.ricT > 0 || P.colpi[P.arma] >= capienza(P.arma)) return; P.ricT = P.ricD = 1.05 / P.ricVel; suona('ricarica'); disegna(); }
+Ba.collega({ preso, botta, orecchio, dir }); const capienza = a => Math.round(ARMI[a].colpi * P.cari); function ricarica() { if (P.ricT > 0 || P.colpi[P.arma] >= capienza(P.arma)) return; P.ricT = P.ricD = 1.05 / P.ricVel; suona('ricarica'); disegna(); }
 function cambia(a) { P.arma = a; P.ricT = 0; P.cadT = .25; suona('tasto'); disegna(); }
 function pugno() { if (P.pugnoT > 0) return; P.pugnoT = P.pugnoOgni; P.colpo = 1; suona('pugno'); camera.getWorldDirection(dir); let n = 0; for (const m of [...M.vivi]) { if (m.stato === 'esce' || m.stato === 'muore') continue; if (Math.hypot(m.pos.x, m.pos.z) < 2.1 && tmp.copy(m.pos).setY(0).normalize().dot(tmp2.copy(dir).setY(0).normalize()) > .35) { n++; if (M.colpisci(m, P.pugno * P.danno, dir, 1.6)) morto(m); } } if (n) { botta(); punti(20 * n); } disegna(); }
 function bomba() { if (P.bombe <= 0) return; P.bombe--; suona('bomba'); annuncia('bomba', { P }); $('#male').style.boxShadow = 'inset 0 0 300px 200px #fff'; P.male = 1; for (const p of [...M.palle]) M.toglipalla(p); for (const m of [...M.vivi]) if (m.stato !== 'muore' && M.colpisci(m, 8 * P.danno, dir, 1.5)) morto(m); for (const o of [...Mi.bersagli]) if (o.max) o.botta(8 * P.danno); disegna(); }
@@ -112,7 +116,8 @@ function perso() { zittisci(); stato = 'fine'; tasto = false; $('#buio').style.o
 function trionfo() { zittisci(); stato = 'fine'; tasto = false; $('#buio').style.opacity = 0; annuncia('ondata-finita', { n: P.ondata, P }); punti(1000); suona('vittoria'); camera.getWorldDirection(dir); for (const [i, c] of [0xb6f000, 0xff4a2e, 0xffc62e, 0xfff6df].entries()) W.schizza(tmp.copy(dir).multiplyScalar(2).add(camera.position).add(tmp2.set((i - 1.5) * .5, .5, 0)), c, 30, 3, .04); conclusione(true); }
 function conclusione(vince) { // conti, novita' e invito a rigiocare
   const id = P.id, stelle = P.mis ? vince ? P.mis.quanteStelle(P) : 0 : id === 'infinita' ? Mi.stelleInfinita(P.superate) : 0; if (vince) annuncia('vittoria', { P, id, stelle }); annuncia('fine', { P, vinta: vince }); const novita = Pr.chiudi(P, { id, vinta: vince, stelle }), k = Pr.ORDINE.indexOf(id), dopo = Pr.ORDINE[k + 1], successiva = k >= 0 && dopo && (vince || novita.some(x => x.che === 'missione')) && Pr.aperta(dopo) && !Pr.dati.stelle[dopo] ? dopo : null;
-  disegna(); const p = P; setTimeout(() => { if (stato !== 'fine' || P !== p) return; const conti = () => { if (stato !== 'fine' || P !== p) return; Sc.racconta(P, { id, vinta: vince, stelle, novita, successiva }); classe(''); scheda('fine'); }; if (!P.forziere) { conti(); return; } F.prepara({ titolo: vince ? 'Missione compiuta!' : 'Ti sei battuto bene!', testo: 'Il tuo forziere: colpiscilo tre volte!', ...Pr.forziere(P), tasto: 'Prendi', fatto: conti }); classe(''); scheda('premio'); }, vince ? 1700 : 1100);
+  disegna(); const p = P; setTimeout(() => { if (stato !== 'fine' || P !== p) return; const conti = () => { if (stato !== 'fine' || P !== p) return; Sc.racconta(P, { id, vinta: vince, stelle, novita, successiva }); classe(''); scheda('fine'); }; if (!P.forziere) { conti(); return; } const dono = vince && id === 'strega' ? Ba.forziere(P) : Pr.forziere(P); if (dono.novita) novita.push(dono.novita);
+    F.prepara({ titolo: vince ? 'Missione compiuta!' : 'Ti sei battuto bene!', testo: 'Il tuo forziere: colpiscilo tre volte!', ...dono, tasto: 'Prendi', fatto: conti }); classe(''); scheda('premio'); }, vince ? 1700 : 1100);
 }
 // --- quello che si legge sullo schermo
 function disegna() { if (!P) return; $('#vita i').style.width = P.vita / P.max * 100 + '%'; $('#vita i').style.background = P.vita < P.max * .3 ? 'var(--rosso)' : ''; $('#colpi').textContent = P.ricT > 0 ? 'Ricarica…' : P.colpi[P.arma]; $('#colpi').style.fontSize = P.ricT > 0 ? '18px' : ''; $('#armaN').textContent = ARMI[P.arma].nome; $('#punti').textContent = P.punti.toLocaleString('it'); $('#combo').textContent = P.combo > 1 ? `x${P.combo}` : ''; obiettivo(); $('#bomba').textContent = `Bomba (${P.bombe})`; $('#bomba').style.display = P.bombe ? '' : 'none'; $('#cambia').style.display = P.armi.length > 1 ? '' : 'none'; $('#pugno').style.opacity = P.pugnoT > 0 ? .45 : 1;
@@ -150,7 +155,7 @@ const viaMenu = () => { E.copertina(null); for (const m of posaMenu) scena.remov
 function misura() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); camera.aspect = camMani.aspect = w / h; camMani.fov = w < h ? 56 : 36; camMani.updateProjectionMatrix(); }
 addEventListener('resize', misura); video.addEventListener('resize', misura); misura();
 // ogni passo contato porta avanti di mezzo metro abbondante, nella direzione in cui si guarda
-const scorre = (x, z) => { W.sposta(x, z); Ma.sposta(x, z); M.sposta(x, z); };
+const scorre = (x, z) => { W.sposta(x, z); Ma.sposta(x, z); M.sposta(x, z); Ba.sposta(x, z); };
 const PASSO = .58, resta = new THREE.Vector3(); let visti = 0;
 function cammina(dt) {
   if (sensori.passi > visti) { camera.getWorldDirection(tmp); tmp.y = 0; if (tmp.lengthSq() > .04 && stato !== 'menu') resta.addScaledVector(tmp.normalize(), PASSO * Math.min(3, sensori.passi - visti)); visti = sensori.passi; }
@@ -170,6 +175,7 @@ function giro(t) {
     for (const v of varchi) if (v.pronto) v.pronto = Math.max(0, v.pronto - dt);
     if (stato === 'gioco') { if (P.buioT > 0 && (P.buioT -= dt) <= 0 && P.buio) { suona('buio'); $('#buio').style.opacity = 1; } if (tasto) spara(); if (P.vita < P.max * .3 && (P.cuore -= dt) <= 0) { P.cuore = .9; suona('cuore'); } if (dirige(dt) && duo.finita()) vinta(); }
     if (stato === 'gioco') { Mi.passo(P, dt); P.sfida?.regola.passo?.(P); }
+    Ba.passo(dt * tempo.scala, P, stato === 'gioco');
     if (stato !== 'premio') M.passo((stato === 'fine' ? dt * .35 : dt) * tempo.scala, { orecchio, morde: addenta, rientra: (m, perche) => { if (stato === 'gioco') Regia.rientra(P, m, perche); }, evoca: m => { if (stato === 'gioco') { avviso(m.atto > 2 ? 'È furioso!' : 'Si arrabbia!', 'Chiama aiuto', 1.4); Regia.evoca(P, K, m); } }, pipistrello: (v, fra) => { if (stato === 'gioco') Regia.pipistrello(P, K, v, fra); }, palla: p => { suona(p.cosa === 'maiale' ? 'oink' : 'colpito', null, 0); ferita(p.danno, p.tinta); if (p.cosa === 'pozione') for (let i = 0; i < 3; i++) macchia(p.tinta); } }); Mi.dopo(P); if (stato === 'gioco') { radar(); segnali(); if ((P.hudT = (P.hudT || 0) - dt) <= 0) { P.hudT = .2; disegna(); } }
   }
   if (stato !== 'pausa') { W.passo(dt * tempo.scala); E.passo(dt, R); luce(dt); } musica(P?.ondata || 1, stato === 'gioco');
@@ -222,4 +228,4 @@ const duo = prepara({ get P() { return P; }, get stato() { return stato; }, set 
 try { await M.carica('mod/', k => { $('#gioca').textContent = `Preparo i mostri… ${Math.round(k * 100)}%`; }); E.precarica(R);
   pronto = true; $('#gioca').disabled = false; menu(); requestAnimationFrame(giro); if (Casa.app) { accendi(); $('#apriMappa').lastChild.textContent = 'Stanza'; Casa.ascolta(si => { if (si && stato === 'gioco') avviso('Muovi piano il telefono', 'Sto ritrovando la stanza', 2.5); }); requestAnimationFrame(() => Casa.dillo({ pronta: true })); }
 } catch (e) { console.error(e); $('#gioca').textContent = 'Non riesco a caricare: ricarica la pagina'; }
-if (location.search.includes('prova')) window.G = { Casa, Pi, Ma, segna, scorre, E, Regia, preso, addenta, varchi, trova, mani, camMani, braccio, modelli, M, W, sensori, camera, ARMI, get P() { return P; }, get stato() { return stato; }, fuori, vinta, cambia, THREE, R, Mi, Pr, gioca, comincia, set scelta(x) { scelta = x; } };
+if (location.search.includes('prova')) window.G = { Ba, F, Casa, Pi, Ma, segna, scorre, E, Regia, preso, addenta, varchi, trova, mani, camMani, braccio, modelli, M, W, sensori, camera, ARMI, get P() { return P; }, get stato() { return stato; }, fuori, vinta, cambia, THREE, R, Mi, Pr, gioca, comincia, set scelta(x) { scelta = x; } };

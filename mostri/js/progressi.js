@@ -6,8 +6,9 @@ const tabella = o => { const r = {}; if (o && typeof o === 'object') for (const 
 function leggi() {
   let r = null; try { r = JSON.parse(localStorage.getItem(CHIAVE)); } catch { /* memoria chiusa o rovinata: si riparte */ } if (!r || typeof r !== 'object') r = {};
   const s = r.sfida && typeof r.sfida === 'object' && typeof r.sfida.data === 'string' ? { data: r.sfida.data, punti: num(r.sfida.punti), ondata: num(r.sfida.ondata) } : null;
+  const bacchetta = Math.min(3, num(r.bacchetta)); // il livello della bacchetta vinta alla strega: 0 = non ce l'ha
   const st = tabella(r.stelle), arrivo = [4, 7, 10].filter(x => num(r.ondata) > x).length; if (arrivo > (st.infinita || 0)) st.infinita = arrivo; // il vecchio record vale le sue stelle
-  return { punti: num(r.punti), ondata: num(r.ondata), monete: num(r.monete), partite: num(r.partite), sfide: num(r.sfide), stelle: st, perse: tabella(r.perse), officina: tabella(r.officina), album: tabella(r.album), sfida: s };
+  return { punti: num(r.punti), ondata: num(r.ondata), monete: num(r.monete), partite: num(r.partite), sfide: num(r.sfide), stelle: st, perse: tabella(r.perse), officina: tabella(r.officina), album: tabella(r.album), sfida: s, bacchetta };
 }
 export const dati = leggi();
 export const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); } catch { /* senza memoria i progressi durano finche' la pagina resta aperta */ } };
