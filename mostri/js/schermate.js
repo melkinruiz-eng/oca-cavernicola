@@ -49,7 +49,7 @@ const FAI = {
     fatta ? el('div', 'carta ferma', el('small', '', 'Il tuo punteggio di oggi'), el('span', 'num', it(dati.sfida.punti)), el('span', '', `Arrivi all'ondata ${dati.sfida.ondata}. Domani la regola cambia.`)) : el('p', 'forte', 'Hai un solo tentativo che conta. Poi puoi rifarla per allenarti.')); $('#giocaSfida').textContent = fatta ? 'Rigioca per allenarti' : 'Gioca la sfida'; $('#giocaSfida').onclick = () => C.gioca('sfida'); },
 };
 export function apri(id, da = 'menu') { tornaA = da; FAI[id](); borse(); corpo(id).scrollTop = 0; C.scheda(id); }
-export function menuPronto() { const id = consigliata(), nuovo = !dati.partite && !dati.punti; $('#gioca').replaceChildren('Gioca', el('small', '', MISSIONI[id].nome)); $('#gioca').onclick = () => C.gioca(id); $('#strumenti').style.display = nuovo ? 'none' : ''; $('#menu .borsa').style.display = nuovo ? 'none' : ''; $('#menu .bollo-o').hidden = !siPuoComprare(); $('#menu .bollo-s').hidden = sfidaFatta(); borse(); if (!nuovo) $('#menu .piede p:nth-child(2)').textContent = 'Occhio ai mobili veri!'; }
+export function menuPronto() { const id = consigliata(), nuovo = !dati.partite && !dati.punti; $('#gioca').replaceChildren('Gioca', el('small', '', MISSIONI[id].nome)); $('#gioca').onclick = () => C.gioca(id); $('#strumenti').style.display = ''; $('#menu .borsa').style.display = ''; $('#menu .bollo-o').hidden = !siPuoComprare(); $('#menu .bollo-s').hidden = sfidaFatta(); borse(); if (!nuovo) $('#menu .piede p:nth-child(2)').textContent = 'Occhio ai mobili veri!'; }
 
 // --- fine partita: che cosa e' successo, che cosa si e' aperto, quanto manca al prossimo traguardo
 export function racconta(P, { id, vinta, stelle: n, novita, successiva }) {
