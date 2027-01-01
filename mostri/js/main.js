@@ -156,6 +156,11 @@ const posaMenu = []; function menu() { stato = 'menu'; togliFissati(); Mi.pulisc
 const viaMenu = () => { E.copertina(null); for (const m of posaMenu) scena.remove(m.g); };
 function misura() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); camera.aspect = camMani.aspect = w / h; camMani.fov = w < h ? 56 : 36; camMani.updateProjectionMatrix(); }
 addEventListener('resize', misura); video.addEventListener('resize', misura); misura();
+// se il telefono lascia la pagina spostata o di un'altra misura (tastiera, permessi, giro dello schermo) si rimette a posto da sola
+let storto = 0; setInterval(() => {
+  if (document.hidden || /INPUT/.test(document.activeElement?.tagName) && !document.activeElement.readOnly) return; const w = R.getPixelRatio(); if (Math.abs(tela.width - Math.floor(innerWidth * w)) > 1 || Math.abs(tela.height - Math.floor(innerHeight * w)) > 1) misura();
+  const v = window.visualViewport, su = Math.abs(scrollY) + Math.abs(document.body.scrollTop) + Math.abs(v?.offsetTop || 0); if (su < 2) { storto = 0; return; } if (storto++ > 3) return; scrollTo(0, 0); document.body.scrollTop = 0; const m = $('meta[name=viewport]'), c = m.content; m.content = c.replace('viewport-fit=cover', 'viewport-fit=auto'); requestAnimationFrame(() => { m.content = c; misura(); });
+}, 700);
 // ogni passo contato porta avanti di mezzo metro abbondante, nella direzione in cui si guarda
 const scorre = (x, z) => { W.sposta(x, z); Ma.sposta(x, z); M.sposta(x, z); Ba.sposta(x, z); Co.sposta(x, z); };
 const PASSO = .58, resta = new THREE.Vector3(); let visti = 0;

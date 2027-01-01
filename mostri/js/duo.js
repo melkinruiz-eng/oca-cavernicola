@@ -2,6 +2,7 @@
 // I due telefoni NON conoscono la stessa mappa della casa: ognuno ha i suoi mostri. In comune ci sono punti, cuori, ondate, vita dei giganti e dispetti.
 // Ogni telefono manda di continuo tutto il suo stato in un solo messaggio, con contatori che crescono soltanto: se un messaggio si perde
 // o il collegamento cade, il messaggio dopo rimette a posto le cose senza doppioni.
+import { aggancia as tastierina } from './tastiera.js';
 import { vibra } from './vibra.js';
 import * as THREE from 'three';
 import { su, annuncia } from './eventi.js';
@@ -212,6 +213,7 @@ export function prepara(gancio) {
   for (const s of ['#duoIndietro', '#duoAnnulla', '#duoLascia', '#duoNoOk']) $(s).onclick = casa; $('#duoRitenta').onclick = () => apri(S.ruolo, S.cod);
   $('#duoManda').onclick = async () => { const url = indirizzo(); try { if (navigator.share) return await navigator.share({ title: 'Mostri in casa', text: 'Vieni a giocare con me!', url }); await navigator.clipboard.writeText(url); scrivi('#duoManda', 'Copiato!'); setTimeout(() => scrivi('#duoManda', 'Manda il collegamento'), 1800); } catch { /* ha chiuso la finestra */ } };
   document.querySelectorAll('#duoModi button').forEach((x, i) => { x.onclick = () => { if (!S || S.ruolo !== 'h') return; S.mo = i; ricordo.scrivi({ mo: i }); suona('tasto'); mostraSala(); manda(); }; });
+  tastierina($('#duoCod'), { titolo: 'Codice', tasti: LETTERE, lungo: LUNGO, fatto: 'Entra', ok: () => $('#duoScrivi').requestSubmit() }); tastierina($('#duoNome'), { titolo: 'Il tuo nome', tasti: 'ABCDEFGHIJKLMNOPQRSTUVWXYZÀÈÉÌÒÙ', lungo: 12, piccole: true, fatto: 'Fatto' });
   $('#duoNome').onchange = () => { ricordo.scrivi({ nome: pulisciNome($('#duoNome').value) }); if (S) manda(); }; $('#duoNome').onkeydown = $('#duoCod').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.id === 'duoNome') e.target.blur(); };
   $('#duoPronto').onclick = () => { if (!S) return; $('#duoNome').blur(); if (S.preparato) pronto(); else G.avvia(); }; // il permesso di telecamera e movimento si chiede dentro questo tocco
   addEventListener('click', e => { if (S && S.fase === 'sala' && G.stato === 'porte' && e.target.closest?.('#inizia')) { e.stopPropagation(); e.preventDefault(); pronto(); } }, true);
