@@ -14,7 +14,9 @@ import UIKit
 
 @MainActor final class Parete {
     static let BASSA: Float = 1.6, NOVITA: Float = 0.9, PAZIENZA: Float = 1
-    private(set) var muro: Muro; let e = Entity(); private let velo = Pezzi.scatola(Pezzi.veli[0]), base = Pezzi.scatola(Pezzi.giallo), cima = Pezzi.scatola(Pezzi.bianco), lati = [Pezzi.scatola(Pezzi.bianco), Pezzi.scatola(Pezzi.bianco)]
+    /// certa = confermata da te (verde), dubbia = indovinata dal colore (arancione), vista = gialla
+    enum Tinta { case vista, dubbia, certa }
+    private var colore = Tinta.vista; private(set) var muro: Muro; let e = Entity(); private let velo = Pezzi.scatola(Pezzi.veli[0]), base = Pezzi.scatola(Pezzi.giallo), cima = Pezzi.scatola(Pezzi.bianco), lati = [Pezzi.scatola(Pezzi.bianco), Pezzi.scatola(Pezzi.bianco)]
     private var a: V2, b: V2, h: Float = 0, meta: Float, novita: Float, livello = 0
     /// quando scade il muro se ne va. nil = c'e' ancora
     private(set) var scade: Float?; private(set) var ferma = false
@@ -24,6 +26,7 @@ import UIKit
         muro = m; a = m.a; b = m.b; meta = bassa ? Self.BASSA : m.alto; novita = Self.NOVITA
         for x in [velo, base, cima] + lati { e.addChild(x) }; spigoli(!bassa); posa()
     }
+    func tinta(_ t: Tinta) { if t == colore { return }; colore = t; base.model?.materials = [t == .certa ? Pezzi.verde : t == .dubbia ? Pezzi.arancio : Pezzi.giallo]; cima.model?.materials = [t == .certa ? Pezzi.verde : t == .dubbia ? Pezzi.arancio : Pezzi.bianco] }
     private func spigoli(_ si: Bool) { for x in [cima] + lati where x.isEnabled != si { x.isEnabled = si } }
     /// quanto un altro muro somiglia a questo: piu' basso e' meglio, nil = e' un altro
     func scarto(_ m: Muro) -> Float? {

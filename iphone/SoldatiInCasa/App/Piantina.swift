@@ -8,7 +8,7 @@ import SwiftUI
     @Published private(set) var qui = Posto()
     func sta(_ p: V2, _ v: V2) { if p.dista(qui.p) > 0.04 || v.per(qui.verso) < 0.998 { qui = Posto(p: p, verso: v) } }
 }
-struct Tavola: Equatable { var pianta: Pianta, scoperti: [Muro] = [] }
+struct Tavola: Equatable { var pianta: Pianta, scoperti: [Muro] = [], dubbi: [Muro] = [] }
 
 /// dai metri della stanza ai punti del disegno, col muro piu' lungo messo dritto
 struct Quadro {
@@ -36,6 +36,7 @@ struct Disegno: View {
         for x in p.pavimento ?? [] { suolo.addLines(angoli.map { cg(Q.punto(x + $0)) }); suolo.closeSubpath() }; c.fill(suolo, with: .color(Color.cyan.opacity(0.4)))
         for x in p.mobili { let u = x.largo / 2, v = x.fondo / 2, B = [V2(-u, -v), V2(u, -v), V2(u, v), V2(-u, v), V2(-u, -v)]; riga(B.map(x.fuori), Color.orange, 2) }
         for x in p.muri where x.finto != true { riga([x.a, x.b], Color.white, 3) }
+        for x in t.dubbi { riga([x.a, x.b], Color.orange, 4) }
         for x in p.passaggi { riga([x.a, x.b], x.tipo == .finestra ? Color.cyan : Color.green, 6) }
         for x in t.scoperti { riga([x.a, x.b], Color.red, 5) }
     }

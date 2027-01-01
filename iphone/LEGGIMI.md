@@ -5,7 +5,7 @@ Prima versione di prova: scansiona la stanza, i soldati entrano dalle porte vere
 ## Come metterla sull'iPhone
 
 Servono un Mac con Xcode 16 o più nuovo e un iPhone con iOS 17 o più nuovo.
-La scansione automatica funziona solo sugli iPhone Pro (dal 12 Pro in poi). Sugli altri si passa il telefono sul pavimento libero, che si colora: lì i soldati possono camminare.
+La scansione automatica funziona solo sugli iPhone Pro (dal 12 Pro in poi). Sugli altri si gira intorno alla stanza seguendo con il telefono la base dei muri.
 
 1. Sul Mac scarica il ramo `claude/funny-franklin-9dd67u` di questo progetto e apri `iphone/SoldatiInCasa.xcodeproj`.
 2. In Xcode: Settings, Accounts, aggiungi il tuo Apple ID da sviluppatore.
@@ -18,10 +18,10 @@ Il simulatore non basta: l'app usa la fotocamera.
 ## Per giocare
 
 - Apri le porte da cui possono entrare e accendi la luce.
-- Senza sensore: "Prepara una stanza nuova" e colora il pavimento libero. Poi segui con il telefono la linea dove ogni muro tocca terra: il muro sale da terra, con un colpetto e un suono.
-- Premi "Fatto": i muri si alzano a grandezza vera, trasparenti, sopra quelli della stanza. Girati e confrontali. In alto a destra c'è la pianta: la punta gialla sei tu.
-- Se vedi del rosso, lì manca un muro: punta dove tocca terra e premi "Qui c'è un muro". Se un muro è sbagliato, guardalo e premi "Togli muro". "Annulla" torna indietro di una mossa.
-- Quando leggi "Stanza chiusa" premi "Avanti", segna da dove entrano e premi "Gioca".
+- Senza sensore: "Prepara una stanza nuova", punta dove un muro tocca terra e premi "Comincia da qui". Segui piano la base di tutti i muri (anche dietro i mobili, e dritto davanti alle porte). Quando torni al punto di partenza la stanza si chiude da sola e quello che sta dentro diventa pavimento. Se un muro è storto tieni premuto e segui la sua base, poi premi "Confermo", segna da dove entrano e premi "Gioca". Chi preferisce può ancora colorare il pavimento.
+- I muri si alzano a grandezza vera, trasparenti, sopra quelli della stanza. Girati e confrontali. In alto a destra c'è la pianta: la punta gialla sei tu. Verde = confermato da te, arancione = indovinato, rosso = manca.
+- Muro rosso o arancione: tieni premuto e segui la sua base. Muro sbagliato: guardalo e premi "Togli muro". "Annulla" torna indietro di una mossa.
+- Quando leggi "Stanza chiusa" premi "Confermo", segna da dove entrano e premi "Gioca".
 - Con il sensore (iPhone Pro): "Scansiona una stanza nuova", gira piano, inquadra muri, porte e mobili, poi "Fatto".
 - Controlla che le righe combacino con la stanza, dai un nome e gioca.
 - Se ti colpiscono, resta qualche secondo al riparo: i cuori tornano. Con pochi cuori il bordo dello schermo resta rosso.

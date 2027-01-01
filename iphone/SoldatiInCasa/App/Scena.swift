@@ -45,14 +45,14 @@ extension Quat { var simd: simd_quatf { simd_quatf(ix: x, iy: y, iz: z, r: w) } 
 }
 
 @MainActor final class Scena {
-    let vista: ARView; let mondo = AnchorEntity(world: V3(0, 0, 0)); private let muri = Entity(), disegno = Entity(), linee = Entity(), rossi = Entity(), sole = DirectionalLight(), mirino: ModelEntity
+    let vista: ARView; let mondo = AnchorEntity(world: V3(0, 0, 0)); private let muri = Entity(), disegno = Entity(), linee = Entity(), rossi = Entity(), scia = Entity(), sole = DirectionalLight(), mirino: ModelEntity
     private var corpi: [UUID: Corpo] = [:], riposo: [Corpo] = [], scie: [(ModelEntity, Float)] = [], scieFerme: [ModelEntity] = [], scintille: [(ModelEntity, Float)] = [], scintilleFerme: [ModelEntity] = []
     private(set) var pareti: [Parete] = []; private var tessere: [V2: ([V2], ModelEntity)] = [:], righe: Righe?, scoperti: [Muro] = [], giro: Float = 0, spostato = false, lume: Float = 700
     private struct Righe: Equatable { let passaggi: [Passaggio], mobili: [Mobile], primo: V2? }
     private static let sfera = MeshResource.generateSphere(radius: 0.022), oro = UnlitMaterial(color: UIColor(red: 1, green: 0.84, blue: 0.5, alpha: 1)), buio = OcclusionMaterial(), azzurro = Pezzi.velo(UIColor(red: 0.1, green: 0.75, blue: 1, alpha: 1), 0.45)
     static var sensore: Bool { ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) }
     init(_ s: ARSession) {
-        vista = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false); vista.session = s; vista.scene.addAnchor(mondo); mondo.addChild(muri); mondo.addChild(disegno); for x in [linee, rossi] { disegno.addChild(x) }
+        vista = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false); vista.session = s; vista.scene.addAnchor(mondo); mondo.addChild(muri); mondo.addChild(disegno); for x in [linee, rossi, scia] { disegno.addChild(x) }
         vista.renderOptions.insert(.disableMotionBlur); vista.renderOptions.insert(.disableDepthOfField); vista.renderOptions.insert(.disableCameraGrain) // effetti cari che qui non servono
         if Self.sensore { vista.environment.sceneUnderstanding.options.insert(.occlusion); vista.environment.sceneUnderstanding.options.insert(.receivesLighting) }
         sole.light.intensity = 700; sole.shadow = DirectionalLightComponent.Shadow(maximumDistance: 6, depthBias: 2); sole.look(at: V3(0, 0, 0), from: V3(0.7, 2.6, 0.9), relativeTo: nil); mondo.addChild(sole)
@@ -69,15 +69,22 @@ extension Quat { var simd: simd_quatf { simd_quatf(ix: x, iy: y, iz: z, r: w) } 
     private func asta(_ a: V3, _ b: V3, _ s: Float, _ m: any Material) -> ModelEntity { let e = Pezzi.scatola(m); stendi(e, a, b, s); return e }
     private func vuota(_ e: Entity) { for c in Array(e.children) { c.removeFromParent() } }
     /// mette in scena la pianta toccando solo quello che e' cambiato. bassa = muri bassi e leggeri, mentre colori. Risponde quanti muri sono nati adesso
-    @discardableResult func disegna(_ p: Pianta?, scoperti S: [Muro] = [], bassa: Bool = false, primo: V2? = nil, pazienza: Bool = false) -> Int {
+    @discardableResult func disegna(_ p: Pianta?, scoperti S: [Muro] = [], dubbi: [Muro] = [], certi: [Muro] = [], bassa: Bool = false, primo: V2? = nil, pazienza: Bool = false) -> Int {
         if p == nil || spostato { for x in pareti { x.e.removeFromParent() }; pareti = []; spostato = false; giro = 0; disegno.position = V3(0, 0, 0); disegno.orientation = Quat().simd }
-        tappeto(p?.pavimento); if p == nil { sposta(mirino: nil) }
+        tappeto(p?.pavimento); if p == nil { sposta(mirino: nil); filo([]) }
         if S != scoperti { scoperti = S; vuota(rossi); for m in S { let e = Pezzi.scatola(Pezzi.rosso), d = m.b - m.a; e.position = ((m.a + m.b) / 2).alto(0.02); e.scale = V3(m.lungo, 0.03, 0.09); e.orientation = Quat(asse: .su, atan2(-d.y, d.x)).simd; rossi.addChild(e) } }
         let R = Righe(passaggi: p?.passaggi ?? [], mobili: p?.mobili ?? [], primo: primo); if R != righe { righe = R; vuota(linee)
             for q in R.passaggi { let m = q.tipo == .finestra ? Pezzi.blu : Pezzi.verde, a0 = q.a.alto(q.basso), a1 = q.a.alto(q.alto), b0 = q.b.alto(q.basso), b1 = q.b.alto(q.alto); for (x, y) in [(a0, a1), (b0, b1), (a1, b1), (a0, b0)] { linee.addChild(asta(x, y, 0.03, m)) } }
             for o in R.mobili { let C = [V2(-1, -1), V2(1, -1), V2(1, 1), V2(-1, 1)].map { o.fuori(V2($0.x * o.largo / 2, $0.y * o.fondo / 2)) }; for i in 0..<4 { linee.addChild(asta(C[i].alto(o.alto), C[(i + 1) % 4].alto(o.alto), 0.018, Pezzi.arancio)); linee.addChild(asta(C[i].alto(0), C[i].alto(o.alto), 0.012, Pezzi.arancio)) } }
             if let q = primo { linee.addChild(asta(q.alto(0), q.alto(1.2), 0.03, Pezzi.verde)) } }
-        return mostra(p?.muri.filter { $0.finto != true } ?? [], bassa, pazienza)
+        let nati = mostra(p?.muri.filter { $0.finto != true } ?? [], bassa, pazienza); func sta(_ m: Muro, _ L: [Muro]) -> Bool { let c = (m.a + m.b) / 2, d = (m.b - m.a).unitario; return L.contains { distaSegmento(c, $0.a, $0.b) < 0.05 && abs(($0.b - $0.a).unitario.per(d)) > 0.99 } }
+        for x in pareti { x.tinta(sta(x.muro, certi) ? .certa : sta(x.muro, dubbi) ? .dubbia : .vista) }; return nati
+    }
+    private var puntini: [ModelEntity] = []
+    /// la riga che stai seguendo col dito premuto: un puntino ogni spanna, riusati
+    func filo(_ F: [V2]) {
+        var n = 0, u: V2?; for q in F where u.map({ $0.dista(q) > 0.12 }) ?? true { u = q; if n == puntini.count { let e = Pezzi.scatola(Pezzi.verde); e.scale = V3(0.05, 0.01, 0.05); scia.addChild(e); puntini.append(e) }; puntini[n].position = q.alto(0.012); if !puntini[n].isEnabled { puntini[n].isEnabled = true }; n += 1 }
+        for i in n..<max(n, puntini.count) where puntini[i].isEnabled { puntini[i].isEnabled = false }
     }
     /// ogni muro ritrova la parete che gia' lo mostrava; solo quelli davvero nuovi nascono da terra
     private func mostra(_ M: [Muro], _ bassa: Bool, _ pazienza: Bool) -> Int {
@@ -120,6 +127,10 @@ extension Quat { var simd: simd_quatf { simd_quatf(ix: x, iy: y, iz: z, r: w) } 
             var vero = false; if case .wall = a.classification { vero = true }; if v - u > 0.4 && (alto > 1.15 || (vero && alto > 0.7)) { M.append(Muro(a: c.piano + d * u, b: c.piano + d * v, alto: 2.5)) }
         }
         return (C, M)
+    }
+    /// le superfici piu' alte del pavimento: tavoli, letti, sedute
+    func rialzi() -> [[V2]] {
+        (vista.session.currentFrame?.anchors.compactMap({ $0 as? ARPlaneAnchor }) ?? []).filter { $0.alignment == .horizontal }.compactMap { a in let P = a.geometry.boundaryVertices.map { v -> V3 in let q = a.transform * SIMD4<Float>(v.x, v.y, v.z, 1); return V3(q.x, q.y - terra, q.z) }; if P.count < 3 || P[0].y < 0.25 || P[0].y > 1.3 { return nil }; let F = P.map { $0.piano }; return abs(Giro.area(F)) > 0.15 ? F : nil }
     }
     func sposta(mirino p: V2?) { if let p { mirino.position = p.alto(0.01) }; if mirino.isEnabled != (p != nil) { mirino.isEnabled = p != nil } }
     /// muri invisibili: chi sta dietro non si vede. I mobili solo senza sensore, che da solo li riconosce meglio

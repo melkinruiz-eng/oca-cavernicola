@@ -8,7 +8,7 @@ import SwiftUI
 import UIKit
 
 /// quello che le schermate mostrano della stanza in preparazione: cambia poche volte al secondo, non a ogni fotogramma
-struct Stato: Equatable { var passo = Segnatura.Passo.pavimento, metri = 0, muri = 0, scoperti = 0, porte = 0, ripari = 0, aMeta = false, avanti = false }
+struct Stato: Equatable { var passo = Segnatura.Passo.pavimento, metri = 0, muri = 0, scoperti = 0, dubbi = 0, strada = 0, storto = false, porte = 0, ripari = 0, aMeta = false, avanti = false }
 
 /// le interruzioni della telecamera: una telefonata, un'altra app, un guasto
 final class AscoltoSessione: NSObject, ARSessionDelegate {
@@ -35,6 +35,10 @@ final class AscoltoSessione: NSObject, ARSessionDelegate {
     private var sessione: ARSession?, modelli: Modelli?, partita: Partita?, giro: Cancellable?, aperta: UUID?, mappa: ARWorldMap?, mirato: V2?, attesa: Float = 0, cadenza: Float = 0, tRicarica: Float = 0, nuova = false, giroScansione = 0, stabile: Float = 0, giu: Float = 0, quotaPrima: Float = 99, vecchie = 0, ridipingi: Float = 0, guarda: Float = 0, tQuota: Float = 0, pennello: Float = 0, tTavola: Float = 0, sopra = false
     private var ferma = false, perso: Float = 0, cercaTerra = false, tCentro: Float = 0, tRosso: Float = 0, tFreccia: Float = 0, esito: (vinta: Bool, tra: Float)?
     var grilletto = false
+    /// la base del muro che stai seguendo col dito premuto. nil = dito alzato
+    private var filo: [V2]?; @Published var segue = false
+    /// si prepara la stanza girandoci intorno, oppure colorando il pavimento
+    @Published var aColori = false; @Published private(set) var saltato = false; private var tVivi: Float = 0, storto: Float = 0
     private let botta = UIImpactFeedbackGenerator(style: .heavy), ferita = UINotificationFeedbackGenerator(), tocco = UIImpactFeedbackGenerator(style: .light)
 
     var scansiona: Bool { RoomCaptureSession.isSupported }
@@ -51,7 +55,7 @@ final class AscoltoSessione: NSObject, ARSessionDelegate {
     }
     func impostazioni() { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
     private func spegni() {
-        giroScansione += 1; vistaScansione?.captureSession.stop(); vistaScansione = nil; giro?.cancel(); giro = nil; scena?.sgombra(); scena = nil; sessione?.pause(); sessione = nil; partita = nil; mappa = nil; avviso = nil; grilletto = false; mirato = nil; miraVa = false; ferma = false; perso = 0; esito = nil; storia = []; tavola = nil; cercaTerra = false; suoni.ferma(); UIApplication.shared.isIdleTimerDisabled = false
+        giroScansione += 1; vistaScansione?.captureSession.stop(); vistaScansione = nil; giro?.cancel(); giro = nil; scena?.sgombra(); scena = nil; sessione?.pause(); sessione = nil; partita = nil; mappa = nil; avviso = nil; grilletto = false; filo = nil; segue = false; mirato = nil; miraVa = false; ferma = false; perso = 0; esito = nil; storia = []; tavola = nil; cercaTerra = false; suoni.ferma(); UIApplication.shared.isIdleTimerDisabled = false
     }
     func menu() { spegni(); stanze = Archivio.tutte(); schermo = .menu }
     /// stessa sessione della scansione, senza azzerarla: cosi' i muri restano dove sono stati visti
@@ -73,7 +77,7 @@ final class AscoltoSessione: NSObject, ARSessionDelegate {
             if scansiona && !aMano {
                 let v = RoomCaptureView(frame: UIScreen.main.bounds, arSession: s), g = giroScansione; ascolto.finito = { [weak self] r, e in MainActor.assumeIsolated { if self?.giroScansione == g { self?.scansionata(r, e) } } }
                 v.delegate = ascolto; vistaScansione = v; schermo = .scansione; v.captureSession.run(configuration: RoomCaptureSession.Configuration())
-            } else { segni = Segnatura(); storia = []; pavimentoVisto = false; stabile = 0; giu = 0; quotaPrima = 99; vecchie = 0; sopra = false; sulMobile = false; sulMuro = false; aggiorna(); suoni.accendi(); tocco.prepare(); accendi(s, daCapo: true); schermo = .segna }
+            } else { segni = Segnatura(); aColori = false; filo = nil; segue = false; storto = 0; storia = []; pavimentoVisto = false; stabile = 0; giu = 0; quotaPrima = 99; vecchie = 0; sopra = false; sulMobile = false; sulMuro = false; aggiorna(); suoni.accendi(); tocco.prepare(); accendi(s, daCapo: true); schermo = .segna }
         }
     }
     func finisciScansione() { guard schermo == .scansione else { return }; schermo = .elabora; vistaScansione?.captureSession.stop(pauseARSession: false) }
@@ -86,6 +90,22 @@ final class AscoltoSessione: NSObject, ARSessionDelegate {
         guard schermo == .segna, let sc = scena, let p = mirato else { ferita.notificationOccurred(.warning); return }; let prima = segni
         if segni.segna(p, tipo: tipo, da: sc.occhio.p.piano) { if segni.passo == .muri { storia.append(prima) }; botta.impactOccurred() } else { ferita.notificationOccurred(.warning) }; ridisegna()
     }
+    /// il giro della stanza: comincia dal punto che stai guardando
+    func comincia(daQui si: Bool) { guard schermo == .segna, segni.passo == .pavimento, let sc = scena else { return }; storto = 0; if si, let p = mirato { filo = [p]; segue = true; botta.impactOccurred() } else { if si { ferita.notificationOccurred(.warning) }; filo = nil; segue = false; sc.filo([]); ridisegna() } }
+    /// la mano e' scappata: via l'ultimo metro
+    func indietro() { guard var F = filo, F.count > 1 else { return }; var l: Float = 0; while F.count > 1 && l < 1 { l += F[F.count - 1].dista(F[F.count - 2]); F.removeLast() }; filo = F; scena?.filo(F); tocco.impactOccurred() }
+    /// chiude il giro: da solo quando torni al punto di partenza, o con il pulsante
+    func chiudi() {
+        guard let F = filo, let sc = scena, segni.passo == .pavimento else { return }; if segni.chiudiGiro(F) { filo = nil; segue = false; sc.filo([]); storia = []; _ = segni.vediMobili(sc.rialzi()); botta.impactOccurred(); suoni.suona("tonfo", forza: 0.7); ridisegna() } else { storto = 5; ferita.notificationOccurred(.warning); aggiorna() }
+    }
+    func colori(_ si: Bool) { comincia(daQui: false); segni.annulla(); aColori = si; ridisegna() }
+    /// dito giu' = comincia a seguire la base del muro; dito su = il muro va dove sei passato. Un tocco breve vale come un punto solo
+    func premi(_ giu: Bool) {
+        guard schermo == .segna, segni.passo == .muri, let sc = scena else { filo = nil; segue = false; return }
+        if giu { filo = mirato.map { [$0] } ?? []; segue = true; tocco.impactOccurred(); return }
+        guard let F = filo else { return }; filo = nil; segue = false; sc.filo([]); let l = zip(F, F.dropFirst()).reduce(Float(0)) { $0 + $1.0.dista($1.1) }; if l < 0.3 { punto(); return }
+        let prima = segni; if segni.ripassa(F) { storia.append(prima); botta.impactOccurred(); suoni.suona("tonfo", forza: 0.5) } else { ferita.notificationOccurred(.warning) }; ridisegna()
+    }
     func togliMuro() { guard let o = scena?.occhio else { return }; let prima = segni; if segni.togliMuro(da: o.p.piano, verso: o.avanti.piano) { storia.append(prima); botta.impactOccurred() } else { ferita.notificationOccurred(.warning) }; ridisegna() }
     /// tra i muri torna indietro di una mossa, anche se era "Togli muro"
     func annulla() { if segni.passo == .muri, let x = storia.popLast() { segni = x } else { segni.annulla(); storia = [] }; ridisegna() }
@@ -95,11 +115,11 @@ final class AscoltoSessione: NSObject, ARSessionDelegate {
     /// mette in scena la stanza com'e' adesso. Un muro nato si sente e si tocca
     private func ridisegna(pazienza: Bool = false) {
         guard let sc = scena else { return }; let P = segni.pianta, S = segni.passo == .muri ? segni.scoperti : []; vecchie = segni.caselle.count
-        if sc.disegna(P, scoperti: S, bassa: segni.passo == .pavimento, primo: segni.primo, pazienza: pazienza) > 0 { tocco.impactOccurred(); suoni.suona("tonfo", forza: 0.5) }
-        let t = segni.passo == .muri ? Tavola(pianta: P, scoperti: S) : nil; if t != tavola { tavola = t }; aggiorna()
+        if sc.disegna(P, scoperti: S, dubbi: segni.passo == .muri ? segni.dubbi : [], certi: segni.certi, bassa: segni.passo == .pavimento, primo: segni.primo, pazienza: pazienza) > 0 { tocco.impactOccurred(); suoni.suona("tonfo", forza: 0.5) }
+        let t = segni.passo == .muri ? Tavola(pianta: P, scoperti: S, dubbi: segni.dubbi) : nil; if t != tavola { tavola = t }; aggiorna()
     }
     private func aggiorna() {
-        let s = segni, n = Stato(passo: s.passo, metri: Int(s.metriQuadri), muri: s.muri.count, scoperti: tavola?.scoperti.count ?? 0, porte: s.passaggi.count, ripari: s.mobili.count, aMeta: s.primo != nil, avanti: s.siVaAvanti); if n != stato { stato = n }
+        let s = segni, n = Stato(passo: s.passo, metri: Int(s.metriQuadri), muri: s.muri.count, scoperti: tavola?.scoperti.count ?? 0, dubbi: s.dubbi.count, strada: filo?.count ?? 0, storto: storto > 0, porte: s.passaggi.count, ripari: s.mobili.count, aMeta: s.primo != nil, avanti: s.siVaAvanti); if n != stato { stato = n }
     }
 
     // MARK: una stanza gia' salvata
@@ -165,20 +185,23 @@ final class AscoltoSessione: NSObject, ARSessionDelegate {
         if !pavimentoVisto { // il pavimento e' la superficie bassa: tavoli e letti non valgono
             if occhio - y > 0.75, occhio - y < 2.3 { stabile = abs(y - quotaPrima) < 0.05 ? stabile + dt : 0; quotaPrima = y; if stabile > 0.35 { pavimentoVisto = true; sc.terra = y; segni.terra = y; botta.impactOccurred() } }
         } else if y > sc.terra + 0.2 { sopra = true } else if segni.passo == .pavimento {
-            if y < sc.terra - 0.12 && occhio - y < 2.3 { giu += dt; if giu > 0.5 { sc.terra = y; giu = 0; segni.annulla(); segni.terra = y; ridisegna() } } else { giu = 0; if abs(y - sc.terra) < 0.12 { sc.terra += (y - sc.terra) * min(1, dt * 0.8) } }; segni.terra = sc.terra
+            if y < sc.terra - 0.12 && occhio - y < 2.3 { giu += dt; if giu > 0.5 { sc.terra = y; giu = 0; filo = nil; segue = false; sc.filo([]); segni.annulla(); segni.terra = y; ridisegna() } } else { giu = 0; if abs(y - sc.terra) < 0.12 { sc.terra += (y - sc.terra) * min(1, dt * 0.8) } }; segni.terra = sc.terra
         }
     }
     private func mira(_ sc: Scena, _ dt: Float, _ o: (p: V3, avanti: V3, alto: V3)) {
         let R = sc.vista.bounds; guard R.width > 1 else { return }; let c = CGPoint(x: R.midX, y: R.midY); var p: V2?, muro = false
         tQuota += dt; if tQuota > 0.065 { quota(sc, c, o.p.y + sc.terra, tQuota); tQuota = 0 }
-        if pavimentoVisto && !sopra, let r = sc.vista.ray(through: c), r.direction.y < -0.12 { let t = (sc.terra - r.origin.y) / r.direction.y; if t > 0 && t < 5 { p = V2(r.origin.x + r.direction.x * t, r.origin.z + r.direction.z * t) } }
-        if sulMobile != sopra { sulMobile = sopra }
-        if let q = p, segni.passo == .pavimento, Muri.inMezzo(o.p.piano, q, segni.muri) { p = nil; muro = true }; if sulMuro != muro { sulMuro = muro }
-        if pavimentoVisto && (segni.passo == .pavimento || segni.passo == .muri) { guarda += dt; if guarda > 0.35 { guarda = 0; let (C, M) = sc.superfici(); segni.contorni = C; if segni.vedi(M) { ridisegna(pazienza: true) } } }
-        if segni.passo == .pavimento && pavimentoVisto {
+        let intorno = segni.passo == .pavimento && !aColori || segni.passo == .muri // seguendo i muri si punta alla base anche attraverso un divano
+        if pavimentoVisto && (!sopra || intorno), let r = sc.vista.ray(through: c), r.direction.y < -0.12 { let t = (sc.terra - r.origin.y) / r.direction.y; if t > 0 && t < (intorno ? 7 : 5) { p = V2(r.origin.x + r.direction.x * t, r.origin.z + r.direction.z * t) } }
+        if sulMobile != (sopra && !intorno) { sulMobile.toggle() }
+        if let q = p, segni.passo == .pavimento, Muri.inMezzo(o.p.piano, q, segni.blocchi) { p = nil; muro = true }; if sulMuro != muro { sulMuro = muro }
+        if pavimentoVisto && (segni.passo == .pavimento || segni.passo == .muri) { guarda += dt; if guarda > 0.35 { guarda = 0; let (C, M) = sc.superfici(); segni.contorni = C; if filo == nil, segni.vediMobili(sc.rialzi()) { ridisegna(pazienza: true) }; if filo == nil, segni.vedi(M) { ridisegna(pazienza: true) } } }
+        if segni.passo == .pavimento && !aColori { storto = max(0, storto - dt); tVivi += dt; if let F = filo, tVivi > 0.35 { tVivi = 0; var P = Pianta(); P.muri = Giro.vivi(F); if sc.disegna(P, bassa: true, pazienza: true) > 0 { tocco.impactOccurred() }; aggiorna(); if storto == 0 && Giro.tornato(F) { chiudi() } } }
+        if segni.passo == .pavimento && pavimentoVisto && aColori {
             pennello += dt; ridipingi += dt; if p == nil { if mirato != nil { segni.dipingi(nil) } } else if pennello > 0.03 { pennello = 0; segni.dipingi(p, da: o.p.piano) }
             if ridipingi > 0.12 && segni.caselle.count != vecchie { ridipingi = 0; vecchie = segni.caselle.count; sc.tappeto(segni.pavimento); aggiorna() }
         }
+        if let p, var F = filo { let n = F.count, buono = Giro.allunga(&F, p); if F.count != n { filo = F; sc.filo(F) }; if saltato == buono { saltato = !buono; if saltato { ferita.notificationOccurred(.warning) } } } else if filo == nil && saltato { saltato = false }
         if segni.passo == .muri { tTavola += dt; if tTavola > 0.1 { tTavola = 0; let a = o.avanti.piano, v = a.lungo > 0.3 ? a : o.alto.piano; telefono.sta(o.p.piano, v.unitario) } } // col telefono puntato a terra conta la sua cima
         mirato = p; if miraVa != (p != nil) { miraVa = p != nil }; sc.sposta(mirino: p)
     }

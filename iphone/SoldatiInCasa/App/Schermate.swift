@@ -63,14 +63,23 @@ struct Ritrova: View {
     @ObservedObject var g: Gioco
     var body: some View { VStack { Spacer(); Cartello(g.avviso ?? "Cerco la stanza…") { if g.fermoTroppo { Text("Non la riconosco: forse è cambiata la luce, o qualche mobile.").font(.footnote).multilineTextAlignment(.center); Pulsante("La sistemo io a mano") { g.aMano() }; Pulsante("Scansiono di nuovo", pieno: false) { g.nuovaStanza() } }; Button("Torna al menu") { g.menu() } } } }
 }
+/// si tiene premuto mentre si segue la base del muro. Un tocco breve vale un punto
+struct Tieni: View {
+    @ObservedObject var g: Gioco; let testo: String; let pieno: Bool; @GestureState private var premuto = false
+    var body: some View {
+        Text(g.segue ? g.saltato ? "Torna alla riga verde" : "Segui la base… poi lascia" : testo).font(.headline).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 15).padding(.horizontal, 10).foregroundStyle(pieno || g.segue ? Color.black : Color.white).background(g.segue ? Color.green : pieno ? Color.yellow : Color.white.opacity(0.18)).clipShape(RoundedRectangle(cornerRadius: 14)).contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).updating($premuto) { _, giu, _ in giu = true }).onChange(of: premuto) { _, giu in g.premi(giu) }.accessibilityLabel(testo)
+    }
+}
 struct Segna: View {
     @ObservedObject var g: Gioco
-    private var chiusa: Bool { g.stato.scoperti == 0 && g.stato.muri >= 3 }
+    private var chiusa: Bool { g.stato.scoperti == 0 && g.stato.dubbi == 0 && g.stato.muri >= 3 }
     var spiega: String {
         if !g.pavimentoVisto { return "Inquadra il pavimento libero e muovi piano il telefono: lo cerco io." }; let s = g.stato
         switch s.passo {
-        case .pavimento: return g.sulMuro ? "Qui c'è un muro: oltre non coloro." : g.sulMobile ? "Questo non è pavimento: salto." : "Colora il pavimento, poi segui la linea dove il muro tocca terra: il muro nasce da solo."
-        case .muri: return s.scoperti > 0 ? "Manca un muro dove vedi rosso: punta lì e premi." : chiusa ? "Stanza chiusa: \(s.muri) muri" : s.muri == 0 ? "Non ho trovato muri. Punta dove un muro tocca terra e premi." : "Muri trovati: \(s.muri). Ne manca uno? Punta dove tocca terra e premi."
+        case .pavimento where !g.aColori: return s.storto ? "La riga si incrocia: torna indietro di un pezzo, o ricomincia." : g.segue ? g.saltato ? "Sei andato lontano: torna dove finisce la riga verde." : "Segui piano la base di tutti i muri, anche dietro i mobili, e vai dritto davanti alle porte. Quando torni dove hai cominciato, la stanza si chiude da sola." : "Punta dove un muro tocca terra e premi Comincia. Poi gira intorno a tutta la stanza."
+        case .pavimento: return g.sulMuro ? "Qui c'è un muro: oltre non coloro." : g.sulMobile ? "Questo non è pavimento: salto." : "Colora il pavimento, poi fai una riga lungo il bordo: il muro nasce da solo."
+        case .muri: return s.scoperti > 0 ? "Manca un muro dove vedi rosso: tieni premuto e segui la sua base." : s.dubbi > 0 ? "I muri arancioni li ho indovinati (\(s.dubbi)). Tieni premuto e segui la base: vanno a posto. Puoi fare anche tutto il giro in una volta." : chiusa ? "Stanza chiusa. È giusta? Premi Confermo. Se un muro è storto, tieni premuto e segui la sua base." : s.muri == 0 ? "Non ho trovato muri. Punta dove un muro tocca terra e premi." : "Muri trovati: \(s.muri). Ne manca uno? Punta dove tocca terra e premi."
         case .porte: return "Da dove entrano? Punta per terra in mezzo a una porta e premi. Segnate: \(s.porte)"
         case .ripari: return s.aMeta ? "Adesso l'altro angolo davanti dello stesso mobile." : "Scegli il mobile, poi punta per terra un angolo davanti. Fatti: \(s.ripari)" }
     }
@@ -82,11 +91,14 @@ struct Segna: View {
                 if g.stato.passo == .muri, let t = g.tavola { HStack { Spacer(); DisegnoVivo(t: t, telefono: g.telefono).frame(width: 150, height: 150).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius: 14)) }.allowsHitTesting(false) }
                 Spacer()
                 switch g.stato.passo {
+                case .pavimento where !g.aColori:
+                    if g.segue { HStack { Pulsante("Torna indietro", pieno: false) { g.indietro() }; Pulsante("Ricomincia", pieno: false) { g.comincia(daQui: false) }; Pulsante("Chiudi", pieno: g.stato.strada > 60) { g.chiudi() } } }
+                    else if g.pavimentoVisto { Pulsante("Comincia da qui") { g.comincia(daQui: true) }.opacity(g.miraVa ? 1 : 0.4); Button("Preferisco colorare il pavimento") { g.colori(true) }.font(.footnote) }
                 case .pavimento:
                     if g.pavimentoVisto { Text(g.stato.avanti ? "Metri quadri: \(g.stato.metri)   Muri: \(g.stato.muri)" : "Colora ancora un po' di pavimento").bold().padding(10).background(Color.black.opacity(0.65)).clipShape(Capsule()); HStack { Pulsante("Ricomincia", pieno: false) { g.annulla() }; Pulsante("Fatto") { g.avanti() }.opacity(g.stato.avanti ? 1 : 0.4) } }
                 case .muri:
-                    if chiusa { HStack { Pulsante("Qui c'è un muro", pieno: false) { g.punto() }.opacity(g.miraVa ? 1 : 0.4); Pulsante("Togli muro", pieno: false) { g.togliMuro() }; Pulsante("Annulla", pieno: false) { g.annulla() } }; Pulsante("Avanti") { g.avanti() } }
-                    else { Pulsante("Qui c'è un muro") { g.punto() }.opacity(g.miraVa ? 1 : 0.4); HStack { Pulsante("Togli muro", pieno: false) { g.togliMuro() }; Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante("Avanti", pieno: false) { g.avanti() } } }
+                    if chiusa { HStack { Tieni(g: g, testo: "Segui il muro", pieno: false); Pulsante("Togli muro", pieno: false) { g.togliMuro() }; Pulsante("Annulla", pieno: false) { g.annulla() } }; Pulsante("Confermo") { g.avanti() } }
+                    else { Tieni(g: g, testo: "Tieni premuto e segui il muro", pieno: true); HStack { Pulsante("Togli muro", pieno: false) { g.togliMuro() }; Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante("Avanti", pieno: false) { g.avanti() } } }
                 case .porte:
                     Pulsante("Entrano da qui", pieno: g.stato.porte == 0) { g.punto() }.opacity(g.miraVa ? 1 : 0.4); Pulsante("Gioca", pieno: g.stato.porte > 0) { g.pronta() }
                     HStack { Pulsante("Annulla", pieno: false) { g.annulla() }; Pulsante("Aggiungi ripari", pieno: false) { g.avanti() } }

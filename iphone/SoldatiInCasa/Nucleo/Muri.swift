@@ -44,7 +44,7 @@ enum Muri {
 /// Dal pavimento colorato ai muri: trova gli assi della stanza, il contorno a lati dritti, e porta ogni lato sul muro visto o sulla linea seguita.
 struct Contorno {
     /// sicuro = sta su un muro messo a mano o visto dalla fotocamera
-    struct Lato { var p: V2, d: V2, a: V2, b: V2, sicuro = false; var fuori: V2 { V2(d.y, -d.x) } } // giro antiorario: fuori sta a destra
+    struct Lato { var p: V2, d: V2, a: V2, b: V2, sicuro = false, seguito = false; var fuori: V2 { V2(d.y, -d.x) } } // giro antiorario: fuori sta a destra
     private static let Q: Float = 0.1, PORTA = 12
     private(set) var lati: [Lato] = []
     var angoli: [V2] { lati.map { $0.a } }
@@ -127,7 +127,7 @@ struct Contorno {
             // tra due muri visti vince quello piu' in fuori: se si vede, quello davanti era un'anta
             var best: Float = 0, forza: Float = 0, dove: Float = 0, dir = V2(0, 0); for k in K { var p: Float = 0, o: Float = 0, d = V2(0, 0); for j in K where abs(j.o - k.o) < 0.15 { p += j.l; o += j.o * j.l; d += j.d * j.l }; o /= p; let serve = o < -0.5 ? 0.5 : o > 0.4 ? 0.4 : minimo; if p < min(lungo * serve, 1.2) { continue }; let voto = p > 0.7 ? 10 + o : p * (1 - 0.4 * abs(o)); if voto > best { best = voto; forza = p; dove = o; dir = d.unitario } }
             if best > 0 { lati[i].p = (l.a + l.b) / 2 + n * (bordo + dove); lati[i].sicuro = true; if forza > 1.5 && abs(dir.per(l.fuori)) > 0.05 { lati[i].d = dir }; return } }
-        if let c = cresta, vicine > 0 { let k = (c.p - l.a).per(n); if vicine == 2 { lati[i].d = c.d }; lati[i].p = vicine == 2 ? c.p : c.p + n * min(0.08, max(0, bordo - k)); return } // seguito anche i due lati accanto: e' la base del muro. Uno solo: forse era l'ultima riga colorata, un po' piu' in qua
+        if let c = cresta, vicine > 0 { let k = (c.p - l.a).per(n); if vicine == 2 { lati[i].d = c.d; lati[i].seguito = true }; lati[i].p = vicine == 2 ? c.p : c.p + n * min(0.08, max(0, bordo - k)); return } // seguito anche i due lati accanto: e' la base del muro. Uno solo: forse era l'ultima riga colorata, un po' piu' in qua
         // senza prove sue: il colore meno quello che di solito sborda. Ma se un muro vicino, visto davvero, arriva piu' in la', la stanza arriva fin li'
         var o = bordo - sborda; for m in visti + aMano where abs((m.b - m.a).unitario.per(l.d)) < 0.2 { let t = ((m.a + m.b) / 2 - l.a).per(l.d); if min(abs(t), abs(t - lungo)) > 0.5 { continue }; let e = max((m.a - l.a).per(n), (m.b - l.a).per(n)); if e < bordo + 0.6 { o = max(o, e) } }
         lati[i].p = (l.a + l.b) / 2 + n * o
