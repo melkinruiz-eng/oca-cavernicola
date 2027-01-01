@@ -137,7 +137,7 @@ export const SOGLIE = [4, 7, 10], stelleInfinita = superate => SOGLIE.filter(s =
 export const FASI = 3;
 
 // --- quello che chiama main.js
-export function pulisci() { while (porte.length) chiudiPorta(porte[0]); attese = []; spegniLampada(); bersagli.length = segnali.length = 0; torcia(1); for (const m of M.vivi) m.ladro = false; }
+export function pulisci() { while (porte.length) chiudiPorta(porte[0]); attese = []; spegniLampada(); bersagli.length = segnali.length = 0; torcia(1); for (const m of M.vivi) m.ladro = false; annuncia('pulito'); }
 export function buttaTesoro() { if (tesoro) { W.scena.remove(tesoro.m); tesoro.posato = false; } }
 export function iniziaFase(P) { const K = P.mis, f = P.fase++; P.chiusa = false; if (f) P.vita = Math.min(P.max, P.vita + 25); P.ondata = K.liv[f]; P.buio = false; K.fase(P, f); P.tot = P.coda.length; return K.titoli[f]; }
 export function passo(P, dt) { // prima dei mostri
