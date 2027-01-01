@@ -11,6 +11,7 @@ import { luci, LUCE, FUMO, STELLA, ANELLO, SCINTILLA, STELLINA, parola } from '.
 import { colpetto } from './varchi.js';
 import { bersagli, segnali } from './missioni.js';
 import { su, tempo } from './eventi.js';
+import * as Sg from './scrigno.js';
 import { suona } from './suoni.js';
 import { vibra } from './vibra.js';
 const { PAV, camera } = W, V = THREE.Vector3, R = Math.random, TAU = Math.PI * 2, A = new V(), B = new V(), ORO = 0xffc62e, ROSSO = 0xff4a2e;
@@ -55,9 +56,7 @@ const gettoni = [0, 1, 2].map(() => { const g = new THREE.Mesh(gMoneta, mat); g.
 const togli = (l, x) => { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); }, spegni = q => { q.g.visible = false; togli(bersagli, q); };
 const bersaglio = { pos: new V(), r: .36, max: 1, colore: '#ffc62e', botta: d => colpito(d) }, entra = () => { if (!bersagli.includes(bersaglio)) { bersagli.push(bersaglio); segnali.push(bersaglio); } }, esce = () => { togli(bersagli, bersaglio); togli(segnali, bersaglio); };
 const conto = document.createElement('div'); conto.id = 'conto'; conto.className = 'num'; conto.hidden = true; document.querySelector('#avviso').before(conto);
-const stile = document.createElement('style'); document.head.append(stile); stile.textContent = `#conto{position:absolute;right:var(--dx);top:calc(var(--su) + 124px);width:66px;height:66px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;font:400 29px/1 "Bowlby One",Impact,sans-serif;color:#2a1708;background:radial-gradient(circle at 36% 30%,#ffe89a,#ffc62e 62%,#e09a10);border:5px solid #a86a00;box-shadow:0 4px 0 #5a3600}#conto[hidden]{display:none}#conto.poco{color:#fff;background:#ff4a2e;border-color:#fff;animation:mTic 1s infinite}@keyframes mTic{0%{transform:scale(1.3)}35%{transform:none}}@media(orientation:landscape) and (max-height:500px){#conto{top:calc(var(--su) + 74px);width:60px;height:60px;font-size:27px}}
-#forziere .mGola,#forziere .mDenti,#forziere .mLingua{opacity:0}#forziere .mOcchi{opacity:0;animation:mBattito 2.9s .9s infinite}#forziere .mBava{fill:none;stroke:#bdf6e6;stroke-width:5;stroke-linecap:round;stroke-dasharray:60;stroke-dashoffset:60;animation:mBava 3.8s .7s infinite}@keyframes mBattito{0%,91%,97%,100%{opacity:0}92.5%,95.5%{opacity:1}}@keyframes mBava{0%{stroke-dashoffset:60;opacity:.85}55%,70%{stroke-dashoffset:18;opacity:.85}85%,100%{stroke-dashoffset:18;opacity:0}}
-#forziere svg.mostro .mOcchi{opacity:1;animation:none}#forziere svg.mostro .mGola,#forziere svg.mostro .mDenti,#forziere svg.mostro .mLingua{opacity:1}#forziere svg.mostro .mBava,#forziere svg.mostro .raggi,#forziere svg.mostro [class^=crepa]{opacity:0;animation:none}#forziere svg.mostro .coperchio,#forziere svg.mostro .mSopra{transform:translateY(-62px) rotate(-3deg);transform-origin:120px 92px;transition:transform .22s cubic-bezier(.3,2,.5,1)}#forziere svg.mostro{animation:mRide .16s .22s 4 alternate,mBalzo .32s .9s forwards}@keyframes mRide{to{transform:translateY(7px) rotate(1.6deg)}}@keyframes mBalzo{to{transform:scale(3.4) translateY(6%);opacity:0}}`;
+const stile = document.createElement('style'); document.head.append(stile); stile.textContent = `#conto{position:absolute;right:var(--dx);top:calc(var(--su) + 124px);width:66px;height:66px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;font:400 29px/1 "Bowlby One",Impact,sans-serif;color:#2a1708;background:radial-gradient(circle at 36% 30%,#ffe89a,#ffc62e 62%,#e09a10);border:5px solid #a86a00;box-shadow:0 4px 0 #5a3600}#conto[hidden]{display:none}#conto.poco{color:#fff;background:#ff4a2e;border-color:#fff;animation:mTic 1s infinite}@keyframes mTic{0%{transform:scale(1.3)}35%{transform:none}}@media(orientation:landscape) and (max-height:500px){#conto{top:calc(var(--su) + 74px);width:60px;height:60px;font-size:27px}}`;
 
 // --- gli effetti
 const scintille = (p, n, c, f = 3) => { for (let i = 0; i < n; i++) { B.set(R() - .5, R() - .3, R() - .5).multiplyScalar(f * (1 + R())); luci.metti(SCINTILLA, p, B, .06, .015, .3 + R() * .3, c, { g: 4, freno: 2, k: 3 }); } };
@@ -70,10 +69,10 @@ export function prova(P, apri) {
   let che = prove.forza; if (!che) { if (P.superate < 2) return false; const c = R(); che = c < FUGGE ? 'scappa' : c < FUGGE + MORDE ? 'mostro' : ''; if (P.cofano === che) che = ''; /* mai due volte di fila lo stesso */ } P.cofano = che; if (!che) return false;
   pulisci(); S = { P, apri, modo: che, st: '', t: 0, tt: 0, fatto: 0, dir: 0, volto: 0, meta: new V(), p0: new V(), p1: new V(), bocca: 0, apre: 0, lingua: 0, lecca: 0, gambe: 0, corre: 0, passo: 0, salto: 0, giu: 0, cade: 0, molla: 0, vm: 0, lampo: 0, gira: 0, k: 1, scia: 0, resta: DURATA, vita: 1, max: 1, mossa: 'va', mt: 1, era: '', voceT: 1, tic: 9, v: null, lato: R() < .5 ? -1 : 1, cd: 1.5, giri: 0, presi: 0, blocco: 0 };
   const forte = Math.min(20, 8 + P.superate); if (che === 'scappa') { S.vita = S.max = forte; stato('attesa'); C.gioco(); return true; }
-  S.vita = S.max = Math.min(48, 18 + P.superate * 2.4); stato('finto'); apri(0, smorfia); trucca(); return true;
+  S.vita = S.max = Math.min(48, 18 + P.superate * 2.4); stato('finto'); apri(0, smorfia); Sg.trucca(); return true;
 }
 export const attivo = () => !!S && S.st !== 'finto' && S.st !== 'smorfia';
-export function pulisci() { S = null; G.visible = ombra.visible = IM.visible = false; conto.hidden = true; esce(); for (const q of gettoni) spegni(q); for (const q of monete) q.t = 0; for (const e of document.querySelectorAll('#forziere .mio')) e.remove(); document.querySelector('#forziere svg').classList.remove('mostro'); }
+export function pulisci() { S = null; G.visible = ombra.visible = IM.visible = false; conto.hidden = true; esce(); for (const q of gettoni) spegni(q); for (const q of monete) q.t = 0; }
 su('pulito', pulisci); // nuova partita, menu, mappa: si toglie tutto
 const finisce = minimo => { const f = S.apri; for (const q of monete) if (q.t > .4) q.t = .4; const resto = monete.some(q => q.t > 0); const M = resto && monete.map(q => q.t); pulisci(); if (M) monete.forEach((q, i) => { q.t = M[i]; }); f(minimo); }; // le ultime monete finiscono di cadere
 export function testo() { // l'obiettivo, al posto di quello della missione
@@ -133,16 +132,9 @@ function fuga(dt) {
 }
 const stelline = dt => { if (R() > dt * 9) return; const a = S.tt * 5; A.copy(bersaglio.pos); A.x += Math.cos(a) * .35; A.z += Math.sin(a) * .35; A.y += .42; luci.metti(STELLINA, A, B.set(0, .15, 0), .16, .03, .7, 0xffe14a, { vr: 4 }); };
 
-// --- il forziere mostro. Prima sullo schermo: sembra normale, ma chi sta attento vede un filo di bava e due occhi che si aprono un attimo
-const disegno = (classe, dentro, dove, prima) => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'mio ' + classe); g.innerHTML = dentro; prima ? dove.insertBefore(g, prima) : dove.append(g); };
-function trucca() {
-  const s = document.querySelector('#forziere svg'), cassa = s.querySelector('.cassa'), fila = (n, y, h) => Array.from({ length: n }, (_, i) => { const w = 156 / n, x = 42 + i * w; return `M${x} ${y}h${w}l${-w / 2} ${h * (i % 2 ? .7 : 1)}z`; }).join('');
-  disegno('mOcchi', [86, 154].map((x, i) => `<ellipse cx="${x}" cy="62" rx="17" ry="14" fill="#1a0c05"/><ellipse cx="${x}" cy="62" rx="13" ry="10.5" fill="#e4ff3a"/><ellipse cx="${x + (i ? -2 : 2)}" cy="62" rx="3" ry="9" fill="#1a0c05"/><path d="M${i ? 136 : 104} 56L${i ? 176 : 64} 42l${i ? 1 : -1} 9L${i ? 138 : 102} 64z" fill="#4a230b"/>`).join(''), s.querySelector('.coperchio'));
-  disegno('mGola', '<path d="M40 36h160v72H40z" fill="#4a0f26"/><path d="M62 108c0-38 116-38 116 0z" fill="#7a1b3a"/>', s, cassa); disegno('mSopra', `<path class="mDenti" d="${fila(8, 94, 26)}" fill="#fff6d8" stroke="#8a6a30" stroke-width="2"/>`, s, cassa); disegno('mDenti', `<path d="${fila(7, 100, -22)}" fill="#fff6d8" stroke="#8a6a30" stroke-width="2"/>`, s, cassa);
-  disegno('mLingua', '<path d="M92 96c0-16 52-16 52 0 0 30 22 56 12 84-6 16-30 14-32-4-2-24-32-46-32-80z" fill="#ff5f8f" stroke="#a8254f" stroke-width="4"/><path d="M118 98c2 28 20 46 20 74" fill="none" stroke="#a8254f" stroke-width="4"/>', s); disegno('mBava', '<path d="M168 110c3 12-3 20 0 42"/>', s); for (const e of s.querySelectorAll('.mBava path')) e.setAttribute('class', 'mBava');
-}
+// --- il forziere mostro. Prima sullo schermo: sembra normale, ma chi sta attento vede due occhi che sbirciano da sotto il coperchio (scrigno.js)
 // il terzo colpo: la chiama forzieri.js al posto dell'apertura
-function smorfia() { if (!S || S.st !== 'finto') return; stato('smorfia'); document.querySelector('#forziere').className = ''; document.querySelector('#forziere svg').classList.add('mostro'); document.querySelector('#premio h2').textContent = 'Ha i denti!'; document.querySelector('#premio p').textContent = '\u00a0'; suona('ruggito', null); vibra([80, 40, 80, 40, 160]); }
+function smorfia() { if (!S || S.st !== 'finto') return; stato('smorfia'); Sg.smorfia(); document.querySelector('#premio h2').textContent = 'Ha i denti!'; document.querySelector('#premio p').textContent = '\u00a0'; suona('ruggito', null); vibra([80, 40, 80, 40, 160]); }
 const fronte = (r, q) => { const a = sguardo(); return q.set(Math.sin(a) * r, PAV, -Math.cos(a) * r); };
 function mostro(dt) {
   const p = G.position, r = dist() || .01, me = versoMe(), rabbia = S.vita < S.max * .45 ? 1.3 : 1;

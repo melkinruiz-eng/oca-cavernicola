@@ -16,7 +16,12 @@ import * as Pr from './progressi.js';
 import * as Sc from './schermate.js';
 import * as F from './forzieri.js';
 import * as Co from './cofano.js';
+import * as Sg from './scrigno.js';
 import * as Ba from './bacchetta.js';
+import * as Ra from './rari.js';
+import * as Am from './amico.js';
+import * as Im from './imprese.js';
+import * as Lv from './livelli.js';
 import * as Pi from './pianta.js';
 import * as Ma from './mappa.js';
 import * as Casa from './casa.js';
@@ -46,11 +51,11 @@ function ondataLibera() {
 let scelta = 'infinita'; // la missione in corso: varchi, tesoro, buio, infinita, sfida
 function comincia() {
   viaMenu(); M.pulisci(); Mi.pulisci(); togliFissati(); if (Casa.app) { Casa.monta(); rifaiVarchi(); } Pi.pianta.usa = Pi.pianta.chiusa && (scelta !== 'sfida' || Casa.app); /* la sfida e' uguale per tutti: niente mappa */ P = nuova(); Object.assign(P, { id: scelta, fase: 0, superate: 0, gioco: 0, monete: 0, forza: {}, pugno: 1, pugnoOgni: 1.6, moltiplica: 1, duri: 1, mis: ['varchi', 'tesoro', 'buio', 'zombi', 'strega'].includes(scelta) ? Mi.MISSIONI[scelta] : null }); tempo.scala = 1; if (scelta !== 'duo') Pr.equipaggia(P); /* in due si parte pari */
-  if (scelta === 'sfida') { P.sfida = { ...Mi.sfidaDi(Pr.oggi()) }; P.forza = {}; Object.assign(P, { vita: 100, max: 100, pugno: 1, pugnoOgni: 1.6, cari: 1, bombe: 1, armi: ['pistola'] }); /* armi uguali per tutti */ const r = P.sfida.regola; r.fa(P); P.duri = r.duri || 1; Pr.apriSfida(P); }
+  if (scelta === 'sfida') { const am = Am.partita(); P.sfida = am ? Am.sfida(am) : { ...Mi.sfidaDi(Pr.oggi()) }; P.forza = {}; Object.assign(P, { vita: 100, max: 100, pugno: 1, pugnoOgni: 1.6, cari: 1, bombe: 1, armi: ['pistola'] }); /* armi uguali per tutti */ const r = P.sfida.regola; r.fa(P); P.duri = r.duri || 1; if (!am) Pr.apriSfida(P); }
   if (scelta !== 'sfida' && scelta !== 'duo') Ba.equipaggia(P, R);
   for (const a of P.armi) P.colpi[a] = capienza(a); cambia(P.arma); annuncia('inizio', { P }); $('#schizzi').replaceChildren(); $('#buio').style.opacity = 0; if (scelta !== 'tesoro') Mi.buttaTesoro(); for (const v of varchi) { v.m.visible = !P.sfida || Casa.app; v.pronto = 0; v.occupato = false; } R.compile(scena, camera); /* lampadina e forziere pronti da subito, niente scatti a meta' partita */ avanti();
 }
-F.collega({ P: () => P });
+F.collega({ P: () => P }); Im.collega({ P: () => P }); Ra.collega({ avviso: (...a) => avviso(...a), orecchio: p => orecchio(p), punti: n => punti(n), varchi: () => K.varchi, chiamaOro: x => Regia.dorato(P, K, x) }); su('impresa', ({ testo }) => avviso('Impresa fatta!', testo, 1.6, true));
 const avanti = () => P.mis ? fase() : ondata();
 function fase() { const [t, s] = Mi.iniziaFase(P); Regia.avvia(P, P.mis.sacchi[P.fase - 1]); annuncia('ondata', { n: P.ondata, P }); stato = 'gioco'; classe('gioca'); scheda(''); if (!P.buio) $('#buio').style.opacity = 0; avviso(t, P.fase === 1 && !Pr.dati.partite ? sensori.vero ? 'Punta col telefono e tocca per sparare' : 'Trascina per mirare, poi premi Spara' : s, 2.8); suona('via'); disegna(); }
 const K = { dir, get varchi() { const L = varchi.filter(v => v.m.visible); for (const v of tuttiVarchi) if (v.suo && v.fisso && v.m.visible) L.push(v); return L; }, orecchio: p => orecchio(p), avviso: (...a) => avviso(...a),
@@ -79,7 +84,7 @@ function preso(h, A, quota = 1) {
   if (spia && !m.beccato) { m.beccato = true; punti(100); suona('beccato'); avviso('Beccato!', '', .8, true); annuncia('beccato', { m }); }
   if (M.colpisci(m, da, dir, A.spinta || (A.cono ? .7 : .22), cr)) morto(m);
 }
-const punti = n => { P.punti += Math.round(n * P.moltiplica * (1 + Math.min(20, P.combo) * .1)); };
+const punti = n => { const q = P.sfida?.amico?.punti, sotto = P.punti <= q; P.punti += Math.round(n * P.moltiplica * (1 + Math.min(20, P.combo) * .1)); if (q && sotto && P.punti > q && stato === 'gioco') { avviso('L\'hai superato!', 'Adesso sei in testa tu', 1.8); suona('beccato'); } };
 function morto(m) { P.uccisi++; P.combo++; P.comboT = 4.5; punti(m.T.punti); suona('muore', orecchio(m.pos)); annuncia('morto', { m, P, ultimo: !P.coda.length && !M.vivi.some(q => q !== m && q.stato !== 'muore') }); if (m.bottino) ripresi(m); if (m.T.capo) { P.vita = Math.min(P.max, P.vita + 30); avviso(m.T.nome + ' sconfitto!', '+30 vita'); } }
 function spara() {
   const A = ARMI[P.arma]; if (P.cadT > 0 || P.ricT > 0) return; if (P.colpi[P.arma] <= 0) { suona('vuoto'); ricarica(); P.cadT = .25; return; }
@@ -117,17 +122,17 @@ function pesca(minimo = 0, via = []) {
 function perso() { zittisci(); stato = 'fine'; tasto = false; $('#buio').style.opacity = 0; suona('fine'); conclusione(false); }
 function trionfo() { zittisci(); stato = 'fine'; tasto = false; $('#buio').style.opacity = 0; annuncia('ondata-finita', { n: P.ondata, P }); punti(1000); suona('vittoria'); camera.getWorldDirection(dir); for (const [i, c] of [0xb6f000, 0xff4a2e, 0xffc62e, 0xfff6df].entries()) W.schizza(tmp.copy(dir).multiplyScalar(2).add(camera.position).add(tmp2.set((i - 1.5) * .5, .5, 0)), c, 30, 3, .04); conclusione(true); }
 function conclusione(vince) { // conti, novita' e invito a rigiocare
-  const id = P.id, stelle = P.mis ? vince ? P.mis.quanteStelle(P) : 0 : id === 'infinita' ? Mi.stelleInfinita(P.superate) : 0; if (vince) annuncia('vittoria', { P, id, stelle }); annuncia('fine', { P, vinta: vince }); const novita = Pr.chiudi(P, { id, vinta: vince, stelle }), k = Pr.ORDINE.indexOf(id), dopo = Pr.ORDINE[k + 1], successiva = k >= 0 && dopo && (vince || novita.some(x => x.che === 'missione')) && Pr.aperta(dopo) && !Pr.dati.stelle[dopo] ? dopo : null;
-  disegna(); const p = P; setTimeout(() => { if (stato !== 'fine' || P !== p) return; const conti = () => { if (stato !== 'fine' || P !== p) return; Sc.racconta(P, { id, vinta: vince, stelle, novita, successiva }); classe(''); scheda('fine'); }; if (!P.forziere) { conti(); return; } const dono = vince && id === 'strega' ? Ba.forziere(P) : Pr.forziere(P); if (dono.novita) novita.push(dono.novita);
-    F.prepara({ titolo: vince ? 'Missione compiuta!' : 'Ti sei battuto bene!', testo: 'Il tuo forziere: colpiscilo tre volte!', ...dono, tasto: 'Prendi', fatto: conti }); classe(''); scheda('premio'); }, vince ? 1700 : 1100);
+  const id = P.id, stelle = P.mis ? vince ? P.mis.quanteStelle(P) : 0 : id === 'infinita' ? Mi.stelleInfinita(P.superate) : 0; if (vince) annuncia('vittoria', { P, id, stelle }); annuncia('fine', { P, vinta: vince }); const novita = Pr.chiudi(P, { id, vinta: vince, stelle }), controAmico = Am.esito(P), k = Pr.ORDINE.indexOf(id), dopo = Pr.ORDINE[k + 1], successiva = k >= 0 && dopo && (vince || novita.some(x => x.che === 'missione')) && Pr.aperta(dopo) && !Pr.dati.stelle[dopo] ? dopo : null;
+  disegna(); const p = P; setTimeout(() => { if (stato !== 'fine' || P !== p) return; const conti = () => { if (stato !== 'fine' || P !== p) return; novita.push(...Lv.avanzati(P)); Sc.racconta(P, { id, vinta: vince, stelle, novita, successiva, controAmico }); classe(''); scheda('fine'); }; if (!P.forziere) { conti(); return; } const dono = vince && id === 'strega' ? Ba.forziere(P) : Pr.forziere(P); if (dono.novita) novita.push(dono.novita);
+    F.prepara({ titolo: vince ? 'Missione compiuta!' : 'Ti sei battuto bene!', testo: 'Il tuo forziere: colpiscilo tre volte!', veste: 'reale', ...dono, tasto: 'Prendi', fatto: conti }); classe(''); scheda('premio'); }, vince ? 1700 : 1100);
 }
 // --- quello che si legge sullo schermo
 function disegna() { if (!P) return; $('#vita i').style.width = P.vita / P.max * 100 + '%'; $('#vita i').style.background = P.vita < P.max * .3 ? 'var(--rosso)' : ''; $('#colpi').textContent = P.ricT > 0 ? 'Ricarica…' : P.colpi[P.arma]; $('#colpi').style.fontSize = P.ricT > 0 ? '18px' : ''; $('#armaN').textContent = ARMI[P.arma].nome; $('#punti').textContent = P.punti.toLocaleString('it'); $('#combo').textContent = P.combo > 1 ? `x${P.combo}` : ''; obiettivo(); $('#bomba').textContent = `Bomba (${P.bombe})`; $('#bomba').style.display = P.bombe ? '' : 'none'; $('#cambia').style.display = P.armi.length > 1 ? '' : 'none'; $('#pugno').style.opacity = P.pugnoT > 0 ? .45 : 1;
   const c = M.vivi.find(m => m.T.capo && m.stato !== 'muore') || Co.capo(); $('#capo').style.display = c ? 'block' : 'none'; $('#hud').classList.toggle('conCapo', !!c); document.body.toggleAttribute('data-capo', !!c); $('#colpi').style.color = P.ricT > 0 || P.colpi[P.arma] > capienza(P.arma) * .25 ? '' : '#ff8a70'; if (c) { $('#capo span').textContent = c.T.nome; $('#capo i').style.width = Math.max(0, c.vita / c.max * 100) + '%'; } }
 // l'obiettivo resta sempre scritto: che cosa fare e quanto manca
 function obiettivo() {
-  const n = P.coda.length + M.vivi.filter(m => m.stato !== 'muore' && !m.T.piccolo).length, co = Co.testo(), [t, q] = co || (P.mis ? P.mis.testo(P) : [n ? `Ondata ${P.ondata}, ne restano ${n}` : `Ondata ${P.ondata} superata`, 1 - n / Math.max(1, P.tot)]), due = co ? null : P.mis?.secondo?.(P); $('#ob1').textContent = t; const b = $('#obiettivo .barra'); b.firstChild.style.width = q * 100 + '%'; b.classList.toggle('poca', co ? !!co[2] : P.id === 'tesoro' && q < .4); $('#ob2').style.display = due ? '' : 'none'; if (due) { $('#ob2 span').textContent = due[0]; $('#ob2 i').style.width = due[1] * 100 + '%'; }
-  const soglia = Mi.SOGLIE.find(s => s > P.superate); $('#ond').textContent = P.mis ? `Fase ${P.fase} di ${Mi.FASI}` : P.sfida ? `Sfida, ${P.ondata} di ${Mi.ONDATE_SFIDA}` : P.id === 'duo' ? 'In due' : soglia ? `Stella all'ondata ${soglia}` : 'Senza fine'; $('#mon').innerHTML = `<i class="moneta"></i>${P.monete}`;
+  const n = P.coda.length + M.vivi.filter(m => m.stato !== 'muore' && !m.T.piccolo && !m.oro).length, co = Co.testo(), [t, q] = co || (P.mis ? P.mis.testo(P) : [n ? `Ondata ${P.ondata}, ne restano ${n}` : `Ondata ${P.ondata} superata`, 1 - n / Math.max(1, P.tot)]), due = co ? null : P.mis?.secondo?.(P); $('#ob1').textContent = t; const b = $('#obiettivo .barra'); b.firstChild.style.width = q * 100 + '%'; b.classList.toggle('poca', co ? !!co[2] : P.id === 'tesoro' && q < .4); $('#ob2').style.display = due ? '' : 'none'; if (due) { $('#ob2 span').textContent = due[0]; $('#ob2 i').style.width = due[1] * 100 + '%'; }
+  const soglia = Mi.SOGLIE.find(s => s > P.superate); $('#ond').textContent = P.mis ? `Fase ${P.fase} di ${Mi.FASI}` : P.sfida ? P.sfida.amico?.punti ? P.punti > P.sfida.amico.punti ? 'Sei in testa!' : `Da battere: ${P.sfida.amico.punti.toLocaleString('it')}` : `Sfida, ${P.ondata} di ${Mi.ONDATE_SFIDA}` : P.id === 'duo' ? 'In due' : soglia ? `Stella all'ondata ${soglia}` : 'Senza fine'; $('#mon').innerHTML = `<i class="moneta"></i>${P.monete}`;
 }
 // varchi da chiudere, tesoro e lampadine: rombi sul radar e una freccia verso il piu' vicino fuori campo
 const frecciaM = document.createElement('div'); frecciaM.className = 'freccia'; frecciaM.innerHTML = '<svg viewBox="0 0 34 34" style="width:46px;height:46px;left:-23px;top:-23px"><path d="M4 3l26 14L4 31l7-14z" fill="currentColor" stroke="#0c1a17" stroke-width="2"/></svg>'; $('#frecce').append(frecciaM);
@@ -183,11 +188,12 @@ function giro(t) {
     if (stato === 'gioco') { if (P.buioT > 0 && (P.buioT -= dt) <= 0 && P.buio) { suona('buio'); $('#buio').style.opacity = 1; } if (tasto) spara(); if (P.vita < P.max * .3 && (P.cuore -= dt) <= 0) { P.cuore = .9; suona('cuore'); } if (dirige(dt) && !Co.attivo() && duo.finita()) vinta(); }
     if (stato === 'gioco' && !Co.attivo()) { Mi.passo(P, dt); P.sfida?.regola.passo?.(P); }
     Ba.passo(dt * tempo.scala, P, stato === 'gioco');
-    if (stato !== 'premio') M.passo((stato === 'fine' ? dt * .35 : dt) * tempo.scala, { orecchio, morde: addenta, rientra: (m, perche) => { if (stato === 'gioco') Regia.rientra(P, m, perche); }, evoca: m => { if (stato === 'gioco') { avviso(m.atto > 2 ? 'È furioso!' : 'Si arrabbia!', 'Chiama aiuto', 1.4); Regia.evoca(P, K, m); } }, pipistrello: (v, fra) => { if (stato === 'gioco') Regia.pipistrello(P, K, v, fra); }, palla: p => { suona(p.cosa === 'maiale' ? 'oink' : 'colpito', null, 0); ferita(p.danno, p.tinta); if (p.cosa === 'pozione') for (let i = 0; i < 3; i++) macchia(p.tinta); } }); Mi.dopo(P); Co.passo(stato === 'fine' ? dt * .6 : dt); if (stato === 'gioco') { radar(); segnali(); if ((P.hudT = (P.hudT || 0) - dt) <= 0) { P.hudT = .2; disegna(); } }
+    if (stato !== 'premio') M.passo((stato === 'fine' ? dt * .35 : dt) * tempo.scala, { orecchio, morde: addenta, rientra: (m, perche) => { if (stato === 'gioco') Regia.rientra(P, m, perche); }, evoca: m => { if (stato === 'gioco') { avviso(m.atto > 2 ? 'È furioso!' : 'Si arrabbia!', 'Chiama aiuto', 1.4); Regia.evoca(P, K, m); } }, pipistrello: (v, fra) => { if (stato === 'gioco') Regia.pipistrello(P, K, v, fra); }, palla: p => { suona(p.cosa === 'maiale' ? 'oink' : 'colpito', null, 0); ferita(p.danno, p.tinta); if (p.cosa === 'pozione') for (let i = 0; i < 3; i++) macchia(p.tinta); } }); Mi.dopo(P); Ra.passo(dt * tempo.scala, P, stato === 'gioco' && !Co.attivo()); Co.passo(stato === 'fine' ? dt * .6 : dt); if (stato === 'gioco') { radar(); segnali(); if ((P.hudT = (P.hudT || 0) - dt) <= 0) { P.hudT = .2; disegna(); } }
   }
   if (stato !== 'pausa') { W.passo(dt * tempo.scala); E.passo(dt, R); luce(dt); } musica(P?.ondata || 1, stato === 'gioco');
   R.clear(); R.render(scena, camera); Casa.disegnato();
   if (P && stato === 'gioco') { P.rinculo = Math.max(0, P.rinculo - dt * 9); P.colpo = Math.max(0, (P.colpo || 0) - dt * 4); passoArma(dt, P, capienza(P.arma), camera, innerWidth < innerHeight); R.clearDepth(); R.render(mani, camMani); }
+  if (Sg.passo(dt, innerWidth, innerHeight, stato === 'menu')) { R.clearDepth(); R.render(Sg.scena, Sg.cam); } // il forziere da aprire, sopra a tutto
 }
 // --- tasti
 // dal menu si sceglie la missione; i permessi si chiedono una volta sola
@@ -232,7 +238,7 @@ setInterval(() => tema((stato === 'menu' || stato === 'carica') && !document.hid
 // --- gioco in due: da solo questi agganci non fanno niente
 const duo = prepara({ get P() { return P; }, get stato() { return stato; }, set stato(s) { stato = s; tasto = false; }, scheda, avviso, avvia: () => { scelta = 'duo'; return avvia(); }, comincia: () => { scelta = document.body.dataset.duo ? 'duo' : 'infinita'; comincia(); }, ondata, morto, disegna, casa: () => { P = null; menu(); }, M, camera, ARMI });
 // --- caricamento
-try { await M.carica('mod/', k => { $('#gioca').textContent = `Preparo i mostri… ${Math.round(k * 100)}%`; }); E.precarica(R);
+try { await M.carica('mod/', k => { $('#gioca').textContent = `Preparo i mostri… ${Math.round(k * 100)}%`; }); E.precarica(R); Sg.scalda(R);
   pronto = true; $('#gioca').disabled = false; menu(); requestAnimationFrame(giro); if (Casa.app) { accendi(); $('#apriMappa').lastChild.textContent = 'Stanza'; Casa.ascolta(si => { if (si && stato === 'gioco') avviso('Muovi piano il telefono', 'Sto ritrovando la stanza', 2.5); }); requestAnimationFrame(() => Casa.dillo({ pronta: true })); }
 } catch (e) { console.error(e); $('#gioca').textContent = 'Non riesco a caricare: ricarica la pagina'; }
-if (location.search.includes('prova')) window.G = { Co: Co.prove, Ba, F, Casa, Pi, Ma, segna, scorre, E, Regia, preso, addenta, varchi, trova, mani, camMani, braccio, modelli, M, W, sensori, camera, ARMI, get P() { return P; }, get stato() { return stato; }, fuori, vinta, cambia, THREE, R, Mi, Pr, gioca, comincia, set scelta(x) { scelta = x; } };
+if (location.search.includes('prova')) window.G = { morto, Ra, Am, Im, Lv, Sg, Regia, K, Co: Co.prove, Ba, F, Casa, Pi, Ma, segna, scorre, E, Regia, preso, addenta, varchi, trova, mani, camMani, braccio, modelli, M, W, sensori, camera, ARMI, get P() { return P; }, get stato() { return stato; }, fuori, vinta, cambia, THREE, R, Mi, Pr, gioca, comincia, set scelta(x) { scelta = x; } };

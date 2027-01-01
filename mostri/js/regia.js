@@ -5,6 +5,7 @@ import { CREPA, varchi as aperti, fissa } from './varchi.js';
 import * as Pi from './pianta.js';
 import { suona } from './suoni.js';
 import { annuncia, tempo } from './eventi.js';
+import { sorte, RARI } from './rari.js';
 const ENTRA = [['greendemon', 1, 5], ['ghost', 1, 4], ['bat', 2, 4], ['crab', 3, 4], ['skull', 4, 4], ['alien', 5, 3], ['cthulhu', 6, 3], ['demon', 7, 3], ['zombi', 2, 4], ['zombina', 3, 3]]; // [chi, da quale ondata, quanto spesso]
 const caso = a => a[Math.floor(Math.random() * a.length)], TAU = Math.PI * 2, giro = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI, angolo = p => Math.atan2(p.x, -p.z);
 // l'ondata e' fatta di gruppi: due piccoli, poi un picco da direzioni opposte, poi si respira
@@ -55,20 +56,21 @@ function chiama(P, K, extra) {
     ang = P.lato + (Math.random() - .5) * .7; if (picco && P.resta % 2 && n > 1) ang = P.lato + (n === 2 ? Math.sign(giro(yaw - P.lato) || 1) * 1.7 : Math.PI + (Math.random() - .5) * .6); }
   const v = extra?.v || scegliVarco(T, ang, K.varchi, n, spia_?.pos, K.dove(T)), spalle = Math.abs(giro(angolo(v.pos) - yaw)) > 1.05, prima = extra?.fra ?? (T.capo ? 1.6 : spalle ? 1.6 : 1); let t = prima; if (v.occupato) t = Math.max(t, ...P.arrivi.filter(a => a.v === v).map(a => a.t + .8)); if (spalle && !extra?.v) for (const a of P.arrivi) if (a.spalle && Math.abs(a.t - t) < 1) t = a.t + 1;
   const spia = !extra && !spia_ && !T.capo && (primo && n === 1 || P.spie < 1 + n / 2 && Math.random() < .3) ? n === 1 ? 2.6 : 1.9 : 0; if (spia) P.spie++;
-  v.occupato = true; if (v.nuovo) { v.nuovo = false; v.eta = CREPA - t; } else if (!v.fisso) { if (v.tipo === 'tomba' && v.eta > CREPA) v.vita = Math.max(v.vita, 5 + t); else { v.eta = CREPA - t; v.vita = (v.tipo === 'tomba' ? 8 : 3) + t; } } P.arrivi.push({ tipo, v, t, spalle, spia, vita: extra ? 0 : spia_?.vita || 0, extra: !!extra, piccolo: !!extra?.piccolo, polvere: 0 });
+  v.occupato = true; if (v.nuovo) { v.nuovo = false; v.eta = CREPA - t; } else if (!v.fisso) { if (v.tipo === 'tomba' && v.eta > CREPA) v.vita = Math.max(v.vita, 5 + t); else { v.eta = CREPA - t; v.vita = (v.tipo === 'tomba' ? 8 : 3) + t; } } P.arrivi.push({ tipo, v, t, spalle, spia, vita: extra ? extra.vita || 0 : spia_?.vita || 0, raro: !extra && !!spia_?.raro, oro: !!extra?.oro, extra: !!extra, piccolo: !!extra?.piccolo, polvere: 0 });
   const p = K.orecchio(v.pos), voce = Math.min(1.5, .95 / T.alt); if (T.capo) suona('ruggito', p); else if (spia_ && !extra) suona('passetti', K.orecchio(spia_.pos), p); else if (extra?.v) suona('verso', p, 'stridulo'); else if (v.tipo === 'tomba') suona('lapide', p); else if (Math.random() < .25 && n > 1) suona('risatina', p, voce); else suona(v.tipo === 'muro' || v.tipo === 'porta' ? 'bussa' : 'passetti', p);
   if (v.mobile && !P.visti.has(v.mobile.tipo) && K.avviso(v.mobile.K.detto, '', 1.3, true)) P.visti.add(v.mobile.tipo);
   annuncia('annuncio', { v, tipo, spalle, fra: t }); if (!extra) P.dopoSpia = null;
 }
 function nato(P, K, a) {
   const { v, tipo, spia } = a; v.occupato = P.arrivi.some(x => x.v === v); if (!a.extra) { const i = P.coda.indexOf(tipo); if (i < 0) { if (!v.fisso) v.vita = Math.min(v.vita, .3); return; } P.coda.splice(i, 1); } P.nati++; const n = P.ondata, T = M.TIPI[tipo];
-  const m = M.nasce(tipo, v, (a.extra ? 1 : 1 + Math.max(0, n - 4) * .09) * (P.duri || 1), { spia, piccolo: a.piccolo, vita: a.vita, vm: T.capo ? 1 : P.svelti, dm: P.grinta, divide: n > 1 }); if (a.vita) m.max = Math.max(m.max, a.vita); P.mis?.nato?.(P, m);
+  const raro = a.oro ? RARI.oro[1] : a.raro || !a.extra && !T.capo && sorte(P, tipo) ? RARI[tipo][1] : null, m = M.nasce(tipo, v, (raro && !a.oro ? 1.5 : 1) * (a.extra ? 1 : 1 + Math.max(0, n - 4) * .09) * (P.duri || 1), { spia, piccolo: a.piccolo, vita: a.vita, raro, oro: a.oro, vm: T.capo ? 1 : P.svelti, dm: P.grinta, divide: n > 1 }); if (a.vita) m.max = Math.max(m.max, a.vita); P.mis?.nato?.(P, m);
   suona('varco', K.orecchio(v.pos)); annuncia('varco', { v }); annuncia('nasce', { m });
   if (spia && !P.visti.has('spia')) { if (K.avviso('Ti spia!', 'Colpiscilo prima che si nasconda', 2.2, true)) P.visti.add('spia'); } else if (T.dritto && !a.piccolo && !P.visti.has(tipo) && (n > 1 || tipo !== 'greendemon')) { if (K.avviso(T.nome + (T.capo ? '!' : ''), T.dritto, 2.4, !T.capo)) P.visti.add(tipo); } else if (T.capo) K.avviso(T.nome + '!', '', 1.6);
 }
 export function rientra(P, m, perche) { // e' tornato nel varco: ricompare da un'altra parte
-  const i = P.arrivi.filter(a => !a.extra).length; P.coda.splice(i, 0, m.tipo); P.dopoSpia = { pos: m.pos.clone(), vita: m.vita }; if (P.resta <= 0) P.resta = 1; else P.resta++; P.attesa = Math.min(Math.max(P.attesa, .3), .5); annuncia('rientrato', { m, perche });
+  if (m.oro) { annuncia('dorato-via', { m }); return; } const i = P.arrivi.filter(a => !a.extra).length; P.coda.splice(i, 0, m.tipo); P.dopoSpia = { pos: m.pos.clone(), vita: m.vita, raro: m.raro }; if (P.resta <= 0) P.resta = 1; else P.resta++; P.attesa = Math.min(Math.max(P.attesa, .3), .5); annuncia('rientrato', { m, perche });
 }
+export function dorato(P, K, { vita }) { chiama(P, K, { tipo: 'greendemon', oro: true, vita, ang: Math.atan2(K.dir.x, -K.dir.z) + (Math.random() - .5) * .9 }); }
 // un pipistrello della strega, da un buco preciso
 export function pipistrello(P, K, v, fra = .35) { chiama(P, K, { tipo: 'bat', v, fra, ang: angolo(v.pos) }); }
 export function evoca(P, K, m) { const a = angolo(m.pos), t = m.tipo === 'cyclops' ? 'greendemon' : 'bat'; for (const l of [-1, 1]) chiama(P, K, { tipo: t, piccolo: t === 'greendemon', ang: a + l * (.7 + .5 * m.atto) }); }

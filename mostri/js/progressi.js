@@ -5,13 +5,15 @@ const CHIAVE = 'mostri-in-casa', num = x => Number.isFinite(x) && x > 0 ? Math.f
 const tabella = o => { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o)) r[k] = num(o[k]); return r; };
 // i giorni si contano su un calendario senza ora legale; una data che non esiste vale "mai aperto"
 const quale = s => { const [a, m, g] = s.split('-').map(Number), d = new Date(Date.UTC(a, m - 1, g)); return d.getUTCMonth() === m - 1 && d.getUTCDate() === g ? d / 864e5 : NaN; };
-const leggiGiorno = g => g && typeof g === 'object' && typeof g.data === 'string' && /^\d{4}-\d\d-\d\d$/.test(g.data) && quale(g.data) ? { data: g.data, fila: Math.max(1, Math.min(7, num(g.fila))) } : null;
+const leggiGiorno = g => g && typeof g === 'object' && typeof g.data === 'string' && /^\d{4}-\d\d-\d\d$/.test(g.data) && quale(g.data) ? { data: g.data, fila: Math.max(1, Math.min(7, num(g.fila))), perdono: !!g.perdono } : null;
 function leggi() {
   let r = null; try { r = JSON.parse(localStorage.getItem(CHIAVE)); } catch { /* memoria chiusa o rovinata: si riparte */ } if (!r || typeof r !== 'object') r = {};
   const s = r.sfida && typeof r.sfida === 'object' && typeof r.sfida.data === 'string' ? { data: r.sfida.data, punti: num(r.sfida.punti), ondata: num(r.sfida.ondata) } : null;
   const bacchetta = Math.min(3, num(r.bacchetta)); // il livello della bacchetta vinta alla strega: 0 = non ce l'ha
   const st = tabella(r.stelle), arrivo = [4, 7, 10].filter(x => num(r.ondata) > x).length; if (arrivo > (st.infinita || 0)) st.infinita = arrivo; // il vecchio record vale le sue stelle
-  return { punti: num(r.punti), ondata: num(r.ondata), monete: num(r.monete), partite: num(r.partite), sfide: num(r.sfide), stelle: st, perse: tabella(r.perse), officina: tabella(r.officina), album: tabella(r.album), carte: tabella(r.carte), giorno: leggiGiorno(r.giorno), sfida: s, bacchetta };
+  const album = tabella(r.album), rari = tabella(r.rari), testo = x => typeof x === 'string' ? x : '', im = r.imprese, imprese = im && typeof im === 'object' && typeof im.data === 'string' && Array.isArray(im.n) ? { data: im.data, n: [0, 1, 2].map(i => num(im.n[i])) } : null;
+  const esperienza = 'esperienza' in r ? num(r.esperienza) : Math.min(200, Math.floor(Object.values(album).reduce((a, b) => a + b, 0) / 2)); // chi giocava gia' non parte da zero
+  return { esperienza, livello: num(r.livello), daVedere: !!r.daVedere, rari, imprese, indosso: { cappello: testo(r.indosso?.cappello), colore: testo(r.indosso?.colore) }, battuti: Array.isArray(r.battuti) ? r.battuti.filter(x => typeof x === 'string').slice(-40) : [], punti: num(r.punti), ondata: num(r.ondata), monete: num(r.monete), partite: num(r.partite), sfide: num(r.sfide), stelle: st, perse: tabella(r.perse), officina: tabella(r.officina), album, carte: tabella(r.carte), giorno: leggiGiorno(r.giorno), sfida: s, bacchetta };
 }
 export const dati = leggi();
 export const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); } catch { /* senza memoria i progressi durano finche' la pagina resta aperta */ } };
@@ -49,7 +51,7 @@ export const bonus = (k, liv) => PIU * (k === 'pistola' ? liv : Math.max(0, liv 
 export function carta(k, tot = dati.carte[k] || 0) { let ha = Math.min(tot, TUTTI), liv = 0; while (liv < PASSI.length && ha >= PASSI[liv]) ha -= PASSI[liv++]; const max = liv === PASSI.length; return { k, liv, max, ha: max ? 1 : ha, serve: max ? 1 : PASSI[liv], grado: liv ? `Livello ${liv}` : k === 'pistola' ? 'Livello base' : 'Da sbloccare' }; }
 const scarse = () => Object.keys(CARTE).filter(k => !carta(k).max);
 // da' n pezzi di un'arma a caso e prepara la carta del forziere. Niente = le armi sono tutte al massimo
-function pezzi(n) {
+export function pezzi(n) {
   const L = scarse(); if (!L.length) return null; const k = L[Math.floor(Math.random() * L.length)], prima = carta(k); dati.carte[k] = Math.min(TUTTI, (dati.carte[k] || 0) + n); const dopo = carta(k), sale = dopo.liv > prima.liv, manca = dopo.serve - dopo.ha, N = CARTE[k];
   return { nome: `${n} pezzi di ${N.di}`, simbolo: N.simbolo, cosa: dopo.max ? 'Livello massimo!' : `${manca === 1 ? 'Ne manca 1' : `Ne mancano ${manca}`} ${dopo.liv || k === 'pistola' ? `per il livello ${dopo.liv + 1}` : 'per sbloccarlo'}`, carta: { prima, dopo, festa: !sale ? '' : k !== 'pistola' && !prima.liv ? `${N.nome} sbloccato!` : `${N.nome} al livello ${dopo.liv}!`, poi: k !== 'pistola' && !prima.liv ? 'Lo hai da inizio partita.' : `Danno +${bonus(k, dopo.liv)}% con le carte.` } };
 }
@@ -60,14 +62,15 @@ export function rilancia(P) { const c = costoRilancio(P); if (dati.monete < c) r
 
 // --- forziere del giorno: sette giorni di fila, poi si ricomincia. Una settimana intera vale 33 monete e 17 pezzi
 export const SETTIMANA = [{ monete: 3 }, { monete: 4 }, { pezzi: 3 }, { monete: 5 }, { monete: 6 }, { pezzi: 4 }, { monete: 15, pezzi: 10 }];
-// pronto, quale giorno tocca (1-7), quanti gia' presi in questa fila, saltato, quando torna. Conta la data piu' avanti mai vista: con l'orologio indietro si aspetta e basta
+// pronto, quale giorno tocca (1-7), quanti gia' presi in questa fila, saltato, quando torna. Un giorno saltato si perdona, uno per settimana (perdonato). Conta la data piu' avanti mai vista: con l'orologio indietro si aspetta e basta
 export function giorno() {
   const o = oggi(), g = dati.giorno; if (!g) return { pronto: true, tocca: 1, presi: 0 }; let d = quale(o) - quale(g.data); if (d < -31) { g.data = o; d = 0; salva(); } // orologio che era rimasto nel futuro: oggi niente, da domani si riprende
   if (d <= 0) { const [a, m, x] = g.data.split('-').map(Number); return { pronto: false, tocca: g.fila, presi: g.fila, torna: new Date(a, m - 1, x + 1) }; }
-  return d === 1 ? { pronto: true, tocca: g.fila % 7 + 1, presi: g.fila % 7 } : { pronto: true, tocca: 1, presi: 0, saltato: g.fila > 1 };
+  if (d === 2 && !g.perdono && g.fila < 7) return { pronto: true, tocca: g.fila + 1, presi: g.fila, perdonato: true };
+  return d === 1 ? { pronto: true, tocca: g.fila % 7 + 1, presi: g.fila % 7 } : { pronto: true, tocca: 1, presi: 0, saltato: g.fila > 1 && g.fila < 7 };
 }
 export function apriGiorno() {
-  const { pronto, tocca } = giorno(); if (!pronto) return null; const S = SETTIMANA[tocca - 1]; dati.giorno = { data: oggi(), fila: tocca }; const q = S.pezzi && pezzi(S.pezzi), n = (S.monete || 0) + (S.pezzi && !q ? S.pezzi : 0); dati.monete += n; salva(); const g = tocca === 7 ? 3 : tocca > 4 ? 1 : 0;
+  const { pronto, tocca, perdonato } = giorno(); if (!pronto) return null; const S = SETTIMANA[tocca - 1]; dati.giorno = { data: oggi(), fila: tocca, perdono: tocca > 1 && (perdonato || !!dati.giorno?.perdono) }; dati.esperienza += 10; const q = S.pezzi && pezzi(S.pezzi), n = (S.monete || 0) + (S.pezzi && !q ? S.pezzi : 0); dati.monete += n; salva(); const g = tocca === 7 ? 3 : tocca > 4 ? 1 : 0;
   if (q && n) q.carta.poi += ` E ${n} monete!`; return q ? { g, ...q, nome: n ? `${q.nome} e ${n} monete` : q.nome } : { g, nome: `${n} monete`, cosa: 'Da spendere in officina', simbolo: 'Monete' };
 }
 
@@ -90,7 +93,7 @@ const segnaSfida = P => { if (dati.sfida?.data === P.sfida.data) { dati.sfida.pu
 // chiude i conti e dice che cosa raccontare nella schermata finale
 export function chiudi(P, { id, vinta, stelle }) {
   const novita = [], chiuse = ORDINE.filter(k => !aperta(k)), primaRec = dati.punti;
-  if (id === 'sfida') { if (P.sfida.vale) { segnaSfida(P); P.forziere = true; } }
+  if (id === 'sfida') { if (P.sfida.vale) { segnaSfida(P); P.forziere = true; } else if (P.sfida.amico && P.superate > 2) P.forziere = true; }
   else {
     const prima = dati.stelle[id] || 0; if (stelle > prima) { dati.stelle[id] = stelle; guadagna(P, (stelle - prima) * VALE.stella); }
     if (vinta || id === 'infinita' && P.superate > 2) P.forziere = true; if (!vinta && !prima) dati.perse[id] = (dati.perse[id] || 0) + 1;
