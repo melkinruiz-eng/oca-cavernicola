@@ -206,7 +206,7 @@ const soglia = () => Q.P && Q.tuPt - Q.P.punti > 600 ? 3 : 4; // chi e' indietro
 function tastoMenu() { const b = $('#duoMenu'); if (b) b.textContent = ricordo.leggiSala() ? 'Torna alla partita in due' : 'Gioca in due'; }
 const casa = () => { esci(); if (G.stato === 'menu') G.scheda('menu'); else G.casa(); };
 export function prepara(gancio) {
-  G = gancio; const b = document.createElement('button'); b.id = 'duoMenu'; b.className = 'due soloWeb'; $('#gioca').after(b); tastoMenu(); $('#hud').before($('#duoMelma'), $('#duoBuio')); // i dispetti coprono la stanza, non i tasti
+  G = gancio; const b = document.createElement('button'); b.id = 'duoMenu'; b.className = 'due soloWeb'; $('#laStoria').after(b); tastoMenu(); $('#hud').before($('#duoMelma'), $('#duoBuio')); // i dispetti coprono la stanza, non i tasti
   b.onclick = () => { if (impossibile()) return G.scheda('duoNo'); const r = ricordo.leggiSala(); if (r) return apri(r.ruolo === 'h' ? 'h' : 'p', r.cod); G.scheda('duoCasa'); };
   $('#duoInvita').onclick = () => { const x = crypto.getRandomValues(new Uint8Array(LUNGO)); apri('h', [...x].map(n => LETTERE[n % LETTERE.length]).join('')); };
   $('#duoScrivi').onsubmit = e => { e.preventDefault(); const c = pulisciCodice($('#duoCod').value), ok = codiceOk(c); vedi('#duoSbaglio', !ok); if (ok) { $('#duoCod').blur(); apri('p', c); } }; $('#duoCod').oninput = () => vedi('#duoSbaglio', false);

@@ -47,6 +47,9 @@ const V = {
   // il forziere trattiene il fiato e poi scoppia: piu' e' raro, piu' lunga la fanfara
   rullo: (p, d) => { for (let i = 0; i < 16; i++) { const w = d * (1 - (1 - i / 16) ** 1.6); nota(150 + i * 26, .07, { v: .25 + i * .035, f2: 90 + i * 20, tipo: 'square', q: 900 + i * 120, w }); } nota(220, d, { v: .3, f2: 1250, tipo: 'sawtooth', q: 2600, trema: 24, a: d * .8 }); },
   apriti: (p, g = 0) => { soffio(.6, { v: 1, f: 2600, f2: 160, tipo: 'lowpass' }); nota(90, .4, { v: .9, f2: 40, tipo: 'sine' }); [523, 659, 784, 1047, 1319, 1568, 2093].slice(0, 4 + g).forEach((f, i) => nota(f, .5, { v: .22, w: .05 + i * .07 })); for (let i = 0; i < 9 + g * 4; i++) nota(1900 + Math.random() * 1500, .09, { v: .12, tipo: 'sine', w: .15 + i * .06 }); },
+  // la voce della compagna: una sillaba alla volta, diversa per ogni umore
+  parla: (p, um) => { const u = p ? uscita(p, .5) : M, [b, s] = { paura: [820, 1.35], rabbia: [430, .8], sonno: [330, .85], triste: [500, .8], festa: [760, 1.4], furba: [560, 1.1] }[um] || [620, 1.1], f = b * (.86 + Math.random() * .34); nota(f, .085, { v: .2, f2: f * s * (.9 + Math.random() * .2), tipo: 'triangle', u, a: .012 }); nota(f * 2.01, .06, { v: .05, tipo: 'square', q: 2400, u, a: .01 }); },
+  ciabatta: () => { soffio(.2, { v: .5, f: 500, f2: 1700, Q: 2 }); nota(300, .1, { v: .2, f2: 520, tipo: 'sine' }); soffio(.05, { v: .6, f: 1300, w: .16 }); }, fruscio: () => { soffio(.16, { v: .3, f: 3200, f2: 1500 }); soffio(.14, { v: .22, f: 4200, f2: 2200, w: .17 }); },
   raro: p => { const u = p ? uscita(p, 1.4) : M; [1047, 1319, 1568, 2093, 2637].forEach((f, i) => nota(f, .3, { v: .3, tipo: 'sine', w: i * .07, u })); },
   tasto: () => nota(660, .08, { v: .2, f2: 990, tipo: 'sine' }), cuore: () => { nota(58, .14, { v: .8, tipo: 'sine' }); nota(50, .18, { v: .6, tipo: 'sine', w: .2 }); }, buio: () => { nota(220, 1.3, { v: .35, f2: 40, tipo: 'sawtooth', q: 900 }); soffio(.08, { v: .5, f: 4000 }); },
   // gioco in due

@@ -70,6 +70,7 @@ function nato(P, K, a) {
 export function rientra(P, m, perche) { // e' tornato nel varco: ricompare da un'altra parte
   if (m.oro) { annuncia('dorato-via', { m }); return; } const i = P.arrivi.filter(a => !a.extra).length; P.coda.splice(i, 0, m.tipo); P.dopoSpia = { pos: m.pos.clone(), vita: m.vita, raro: m.raro }; if (P.resta <= 0) P.resta = 1; else P.resta++; P.attesa = Math.min(Math.max(P.attesa, .3), .5); annuncia('rientrato', { m, perche });
 }
+export const manda = (P, K, x) => chiama(P, K, x); // qualcuno fuori programma, da un varco preciso: le storie
 export function dorato(P, K, { vita }) { chiama(P, K, { tipo: 'greendemon', oro: true, vita, ang: Math.atan2(K.dir.x, -K.dir.z) + (Math.random() - .5) * .9 }); }
 // un pipistrello della strega, da un buco preciso
 export function pipistrello(P, K, v, fra = .35) { chiama(P, K, { tipo: 'bat', v, fra, ang: angolo(v.pos) }); }
