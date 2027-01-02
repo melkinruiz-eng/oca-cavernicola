@@ -27,7 +27,7 @@ let cercati = [], usati = [], toc = 0, zona = -1, zonaT = 0;
 // un posto da cui bussare: uno dei varchi di casa ancora chiusi, oppure un punto nuovo del muro
 function bussa(P, { tipi, max = 3, grosso = false }) {
   const y = sguardo(), chiusi = C.varchi().filter(v => !v.m.visible && !cercati.some(b => b.v === v)), lontani = chiusi.filter(v => Math.abs(angolo(v.pos)) > .6); let v = caso(lontani.length ? lontani : chiusi);
-  if (!v) { let d; for (let i = 0; i < 14; i++) { const a = y + (R() < .5 ? -1 : 1) * (.8 + R() * 1.9); d = W.varcoACaso(a, grosso ? 'muro' : caso(['muro', 'muro', 'muro', 'soffitto', 'pavimento'])); if (![...usati, ...cercati.map(b => b.v)].some(q => q.pos.distanceTo(d.pos) < 1)) break; } const r = Math.hypot(d.pos.x, d.pos.z); if (!d.casa && r > 3.6) { d.pos.x *= 3.6 / r; d.pos.z *= 3.6 / r; } v = fissa(d); v.m.visible = false; }
+  if (!v) { let d; for (let i = 0; i < 14; i++) { const a = y + (R() < .5 ? -1 : 1) * (.8 + R() * 1.9); d = W.varcoACaso(a, grosso ? 'muro' : caso(['muro', 'muro', 'muro', 'soffitto', 'pavimento'])); if (![...usati, ...cercati.map(b => b.v)].some(q => q.pos.distanceTo(d.pos) < 1)) break; } const r = Math.hypot(d.pos.x, d.pos.z); if (!d.casa && r > 4.2) { d.pos.x *= 4.2 / r; d.pos.z *= 4.2 / r; } v = fissa(d); v.m.visible = false; }
   const b = { v, pos: v.pos, r: .46, colpi: 0, max, tipi, grosso, eta: 0, botta: () => { b.colpi++; suona('bussa', C.orecchio(b.pos)); vibra(25); W.schizza(b.pos, 0xb8ad9c, 8, 1.8, .025); if (b.colpi >= b.max) scopri(P, b); } }; cercati.push(b); bersagli.push(b); toc = .5; zona = -1; zonaT = 1.5;
 }
 const angolo = p => { W.camera.getWorldDirection(D); A.subVectors(p, W.camera.position).normalize(); return Math.acos(Math.max(-1, Math.min(1, A.dot(D)))); };

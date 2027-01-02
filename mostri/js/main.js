@@ -4,7 +4,7 @@ import * as W from './mondo.js';
 import * as M from './mostri.js';
 import * as Regia from './regia.js';
 import { sensori, chiediMovimento, chiediTelecamera, permessoPagina, risveglia, leggi, trascina, campo } from './sensori.js';
-import { ricorda, aggancia, assesta, trova } from './ancora.js';
+import { ricorda, aggancia, assesta, trova, fotografa } from './ancora.js';
 import { annuncia, su, tempo } from './eventi.js';
 import { prepara } from './duo.js';
 import * as E from './effetti.js';
@@ -182,7 +182,7 @@ function braccia() { if (!sensori.vero || Casa.app || stato === 'menu') return; 
 function giro(t) {
   requestAnimationFrame(giro); const dt = Math.min(.05, (t - ultimoT) / 1000 || .016); ultimoT = t; const fov = stato === 'menu' ? 58 : campo(video, innerWidth, innerHeight); if (Math.abs(camera.fov - fov) > .05 || camera.vecchio !== camera.aspect) { camera.fov = fov; camera.vecchio = camera.aspect; camera.updateProjectionMatrix(); }
   if (stato === 'menu') { camera.quaternion.identity(); for (const m of posaMenu) m.mix.update(dt); } else leggi(camera.quaternion); inv.copy(camera.quaternion).invert(); W.stanza.visible = !sensori.video || stato === 'menu'; avDa += dt; if (avT > 0 && (avT -= dt) <= 0) { if (avDopo) mostraAvviso(...avDopo); else zittisci(); } if (bT > 0 && (bT -= dt) <= 0) $('#mira').classList.remove('preso');
-  W.segno.visible = stato === 'porte'; if (Casa.app) Casa.passo(camera, stato === 'menu', scorre); else { cammina(dt); braccia(); } Mi.scorri(); if (stato !== 'menu' && !Casa.app) { const v = 2 * Math.acos(Math.min(1, Math.abs(prima.dot(camera.quaternion)))) / dt; prima.copy(camera.quaternion); aggancia(ancorati(), video, camera, v); assesta(ancorati(), dt, scorre); }
+  W.segno.visible = stato === 'porte'; if (Casa.app) Casa.passo(camera, stato === 'menu', scorre); else { cammina(dt); braccia(); } Mi.scorri(); if (stato !== 'menu' && !Casa.app) { const v = 2 * Math.acos(Math.min(1, Math.abs(prima.dot(camera.quaternion)))) / dt; prima.copy(camera.quaternion); const A = ancorati(); fotografa(A, video, camera, v); aggancia(A, video, camera, v); assesta(A, dt, scorre); }
   Pi.passo(dt, (stato === 'mappa' && Ma.inCorso()) || (stato === 'porte' && Pi.pianta.chiusa) || (stato === 'gioco' && P.tempo < 1.4 && Pi.pianta.usa), tuttiVarchi); if (stato === 'mappa') Ma.guida(dt);
   if (stato === 'porte') { W.segno.visible = !Pi.pianta.chiusa; camera.getWorldDirection(dir); W.mettiSegno(W.puntoDaMira(dir)); Mi.guidaTesoro(); }
   if (P && ['gioco', 'premio', 'fine'].includes(stato)) {
@@ -207,7 +207,7 @@ function gioca(id) { scelta = id; accendi(); if (vaBene()) { suona('tasto'); par
 // ?prova da solo apre come prima, dai varchi alle ondate; ?prova=missioni fa il percorso vero
 const provaSemplice = /[?&]prova(&|$)/.test(location.search);
 function parti() { permessiVisti = true; if (Casa.app) { if (scelta === 'tesoro' && !(stato === 'fine' && Mi.ilTesoro())) segna(); else comincia(); return; } if (stato !== 'fine' && scelta !== 'sfida') { if (Ma.viva()) { segna(); return; } if (Ma.daScegliere()) { Ma.elenco(segna, segna); return; } } if (scelta === 'duo') { segna(); return; } if (provaSemplice && Pr.primaVolta()) { scelta = 'infinita'; segna(); return; } if (scelta === 'tesoro') { if (stato === 'fine' && Mi.ilTesoro()) comincia(); else segna(); } else if (Pr.primaVolta() || scelta === 'sfida' || stato === 'fine') comincia(); else segna(); }
-const ancorati = () => { const t = Mi.ilTesoro(), a = Ma.ancore(); if (!t && !a.length) return varchi; elenco.length = 0; elenco.push(...varchi, ...a); if (t) elenco.push(t); return elenco; }, elenco = [];
+const ancorati = () => { const t = Mi.ilTesoro(), a = Ma.ancore(); elenco.length = 0; elenco.push(...varchi, ...a); for (const v of tuttiVarchi) if (v.fisso && !v.casa && !varchi.includes(v)) elenco.push(v); if (t) elenco.push(t); return elenco; }, elenco = [];
 async function avvia() { $('#menu').classList.remove('chiusa'); /* chi arriva da un invito ha gia' toccato: niente velo quando torna al menu */
   if (!pronto) return; accendi(); suona('tasto'); const b = $('#gioca'); b.disabled = true; const m1 = chiediMovimento(); let mov = await m1, cam = await chiediTelecamera(video); if (!mov || !cam) { await permessoPagina(); if (!cam) cam = await chiediTelecamera(video); } b.disabled = false; navigator.wakeLock?.request('screen').catch(() => {}); misura(); const telefono = matchMedia('(pointer:coarse)').matches;
   if (!cam || (!mov && telefono)) { $('#manca h2').textContent = !cam ? 'Non vedo la telecamera' : 'Non sento i movimenti'; $('#manca p').textContent = window.claude ? 'Se sei nell\'app di Claude, telecamera e movimento qui sono bloccati: apri lo stesso link in Safari e tocca Consenti. Oppure prova la stanza finta: ti guardi intorno trascinando il dito.' : !cam ? 'Per vedere i mostri in casa tua serve il permesso della telecamera. Se l\'hai negato, ricarica la pagina e tocca Consenti. Senza, si gioca in una stanza finta.' : 'Serve il permesso di usare movimento e orientamento. Se l\'hai negato, chiudi del tutto il browser, riapri il gioco e tocca Consenti. Senza, ci si guarda intorno trascinando il dito.'; scheda('manca'); return; } dopoPermessi();

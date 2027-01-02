@@ -44,7 +44,7 @@ function scegliVarco(T, ang, varchi, n, lontanoDa, imposto) {
   if (!T.capo && Math.random() < .35) { const q = Pi.daMobile(ang, aperti); if (q) return W.nuovoVarco(q); } // dietro il divano, dentro l'armadio
   const liberi = varchi.filter(v => { const r = Math.hypot(v.pos.x, v.pos.z); return !v.pronto && !v.occupato && r > 1.2 && r < 7 && !(lontanoDa && v.pos.distanceTo(lontanoDa) < .8); }); let v = null;
   if (liberi.length && !T.capo && Math.random() < (Pi.attiva() ? .6 : .75)) { let b = 9; for (const q of liberi) { const d = Math.abs(giro(angolo(q.pos) - ang)) + Math.random() * .9; if (d < b) { b = d; v = q; } } }
-  if (v) return v; const c = Math.random(), d = W.varcoACaso(ang, T.capo ? 'pavimento' : n === 1 ? c < .3 ? 'pavimento' : 'muro' : c < .34 ? 'pavimento' : c < .56 ? 'soffitto' : 'muro'); if (T.capo && !d.casa) { d.pos.multiplyScalar(3.4 / Math.hypot(d.pos.x, d.pos.z)); d.pos.y = W.PAV; }
+  if (v) return v; const c = Math.random(), d = W.varcoACaso(ang, T.capo ? 'pavimento' : n === 1 ? c < .3 ? 'pavimento' : 'muro' : c < .34 ? 'pavimento' : c < .56 ? 'soffitto' : 'muro'); if (T.capo && !d.casa) { d.pos.multiplyScalar(3.9 / Math.hypot(d.pos.x, d.pos.z)); d.pos.y = W.PAV; }
   if (d.tipo === 'muro' && !d.casa) { const r = Math.hypot(d.pos.x, d.pos.z), k = Math.min(r, 4.2) / r; d.pos.x *= k; d.pos.z *= k; } // piu' in la' sparirebbe dietro il muro della stanza finta
   v = W.nuovoVarco(d); if (T.capo) v.m.scale.multiplyScalar(1.7); return v;
 }

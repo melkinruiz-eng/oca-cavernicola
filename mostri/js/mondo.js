@@ -28,10 +28,10 @@ export function mettiSegno(d) { const a = d.t || d.pos; segno.position.copy(a); 
 export function varcoACaso(ang, tipo) {
   if (Pi.fissa()) { const q = Pi.posto(tipo, varchi, { ang }); if (q) return q; }
   const qui = Pi.punto(ang, tipo); if (qui) return qui; // la stanza e' mappata: muri veri e pavimento libero
-  const x = Math.sin(ang), z = -Math.cos(ang), n = new THREE.Vector3(-x, 0, -z), r = 2.6 + Math.random() * 1.2;
+  const x = Math.sin(ang), z = -Math.cos(ang), n = new THREE.Vector3(-x, 0, -z), r = 3.3 + Math.random() * .5; // lontani: se ne vede la forma intera e non si entra dentro col telefono
   if (tipo === 'pavimento') return { tipo, pos: new THREE.Vector3(x * r, PAV, z * r), nor: new THREE.Vector3(0, 1, 0), rx: .62, ry: .62 };
-  if (tipo === 'tomba') { const q = 2.3 + Math.random() * 1.2; return { tipo, pos: new THREE.Vector3(x * q, PAV, z * q), nor: new THREE.Vector3(0, 1, 0), rx: .56, ry: .85 }; }
-  if (tipo === 'soffitto') return { tipo, pos: new THREE.Vector3(x * r * .8, SOF, z * r * .8), nor: new THREE.Vector3(0, -1, 0), rx: .62, ry: .62 };
+  if (tipo === 'tomba') { const q = 3 + Math.random() * .8; return { tipo, pos: new THREE.Vector3(x * q, PAV, z * q), nor: new THREE.Vector3(0, 1, 0), rx: .56, ry: .85 }; }
+  if (tipo === 'soffitto') return { tipo, pos: new THREE.Vector3(x * r * .9, SOF, z * r * .9), nor: new THREE.Vector3(0, -1, 0), rx: .62, ry: .62 };
   return { tipo: 'muro', pos: new THREE.Vector3(x * (r + .8), -.35 + Math.random() * .7, z * (r + .8)), nor: n, rx: .66, ry: .66 };
 }
 // un colpo a vuoto: buco, polvere del colore del muro, due scintille

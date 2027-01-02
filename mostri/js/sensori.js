@@ -4,7 +4,7 @@ const G = Math.PI / 180, Z = new THREE.Vector3(0, 0, 1), ALZA = new THREE.Quater
 const eu = new THREE.Euler(), giro = new THREE.Quaternion(), qa = new THREE.Quaternion(), av = new THREE.Vector3();
 // l'immagine della telecamera arriva in ritardo rispetto al giroscopio: usando la posa di poco fa i mostri restano incollati alla casa
 const RITARDO = 50;
-export const sensori = { vero: false, video: false, posa: new THREE.Quaternion(), fuoco: 1, conta: true, giro: 0, yaw: 0, pitch: 0 };
+export const sensori = { vero: false, video: false, posa: new THREE.Quaternion(), fuoco: 1, conta: false, giro: 0, yaw: 0, pitch: 0 };
 const storia = []; let base = null;
 function arriva(e) {
   if (e.alpha == null || e.beta == null) return;
@@ -16,6 +16,7 @@ function arriva(e) {
 // dentro una pagina di Claude telecamera e movimento passano da un permesso della pagina; sul sito questo non esiste e si salta
 let permessi = null; try { window.claude?.use?.('permissions').then(p => { permessi = p; }).catch(() => {}); } catch { /* niente permessi da chiedere */ }
 export async function permessoPagina() { if (!permessi) return; try { await Promise.race([permessi.request(['camera', 'motion']), new Promise(r => setTimeout(r, 60000))]); } catch { /* si prova lo stesso */ } }
+// di norma i passi non si contano: una mano che si muove sembrava un passo e portava via tutti i varchi. Chi vuole li accende dalla pausa.
 // passi: il giroscopio sente solo le rotazioni; che si cammina lo dice l'accelerometro, dal su e giu' del corpo.
 // Serve un ritmo regolare (quattro colpi alla stessa distanza), altrimenti muovere le braccia, girarsi di scatto o toccare lo schermo sembrerebbe camminare
 const cam = { liscio: 0, su: false, ultimo: -9, ritmo: 0, t: 0 }; sensori.passi = 0;
